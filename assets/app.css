@@ -822,3 +822,11 @@ body[data-view="district"] .content, body[data-view="project"] .content { paddin
   .me-map { height: min(460px, 60vh); }
   .me-big { font-size: 44px; }
 }
+
+/* 地圖縮放控制 */
+.me-map-box { position: relative; }
+.me-map { cursor: grab; touch-action: auto; }
+.me-map.is-zoomed:active, .me-map:active { cursor: grabbing; }
+.me-zoom-ctl { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; z-index: 2; }
+.me-zoom-ctl button { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line-dark); background: rgba(12,26,43,.82); color: var(--white); font-size: 17px; line-height: 1; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.me-zoom-ctl button:hover { background: var(--gold); color: var(--night); border-color: var(--gold); }

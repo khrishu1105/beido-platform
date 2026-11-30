@@ -295,6 +295,53 @@ function geoLegend(pmin, pmax) {
   return `<div class="geo-legend"><span class="geo-legend-cap">${marketLabel()}單價中位・${monthLabel(state.month)}</span><div class="geo-legend-bar">${stops}</div><div class="geo-legend-ends"><b>${one(pmin)} 萬</b><b>${one(pmax)} 萬</b></div><p class="geo-legend-note">顏色越深＝單價越高・灰色為資料稀少・滑過亮藍、點擊進入該區完整分析</p></div>`;
 }
 
+// ── 地圖縮放／平移（SVG viewBox，不需套件）──
+let meVB = null, meFull = null, meDragged = false;
+function meVBStr() { return `${meVB.x} ${meVB.y} ${meVB.w} ${meVB.h}`; }
+function meClamp() {
+  const ar = meFull.w / meFull.h;
+  meVB.w = Math.min(meFull.w, Math.max(meFull.w / 8, meVB.w)); meVB.h = meVB.w / ar;
+  meVB.x = Math.max(meFull.x, Math.min(meVB.x, meFull.x + meFull.w - meVB.w));
+  meVB.y = Math.max(meFull.y, Math.min(meVB.y, meFull.y + meFull.h - meVB.h));
+}
+function meApply(svg) {
+  svg.setAttribute('viewBox', meVBStr());
+  svg.style.touchAction = (meVB.w < meFull.w - 0.5) ? 'none' : 'auto';   // 放大後才鎖頁面捲動以利拖曳
+  svg.classList.toggle('is-zoomed', meVB.w < meFull.w - 0.5);
+}
+function meZoomAt(svg, cx, cy, factor) {
+  const r = svg.getBoundingClientRect();
+  const fx = (cx - r.left) / r.width, fy = (cy - r.top) / r.height;
+  const px = meVB.x + fx * meVB.w, py = meVB.y + fy * meVB.h;
+  meVB.w *= factor; meVB.h *= factor; meClamp();
+  meVB.x = px - fx * meVB.w; meVB.y = py - fy * meVB.h; meClamp();
+  meApply(svg);
+}
+function setupMapZoom() {
+  const svg = $('.me-map'); if (!svg) return;
+  const [fx, fy, fw, fh] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
+  meFull = { x: fx, y: fy, w: fw, h: fh };
+  if (!meVB) meVB = { ...meFull };
+  meApply(svg);
+  svg.addEventListener('wheel', e => { e.preventDefault(); meZoomAt(svg, e.clientX, e.clientY, e.deltaY < 0 ? 0.82 : 1 / 0.82); }, { passive: false });
+  let drag = false, lx = 0, ly = 0;
+  svg.addEventListener('pointerdown', e => { drag = true; meDragged = false; lx = e.clientX; ly = e.clientY; svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (Math.abs(e.clientX - lx) + Math.abs(e.clientY - ly) > 3) meDragged = true;
+    const r = svg.getBoundingClientRect();
+    meVB.x -= (e.clientX - lx) / r.width * meVB.w; meVB.y -= (e.clientY - ly) / r.height * meVB.h;
+    lx = e.clientX; ly = e.clientY; meClamp(); svg.setAttribute('viewBox', meVBStr());
+  });
+  const end = () => { drag = false; setTimeout(() => meDragged = false, 0); };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  $$('.me-zoom-ctl [data-zoom]').forEach(b => b.addEventListener('click', () => {
+    const r = svg.getBoundingClientRect();
+    if (b.dataset.zoom === 'reset') { meVB = { ...meFull }; meApply(svg); }
+    else meZoomAt(svg, r.left + r.width / 2, r.top + r.height / 2, b.dataset.zoom === 'in' ? 0.7 : 1 / 0.7);
+  }));
+}
+
 // 首頁地圖探索：左地圖＋右數據欄，點區更新右欄（不跳頁）
 function mapExplorer(city) {
   if (!GEO) return '';
@@ -321,7 +368,7 @@ function mapExplorer(city) {
   return `<section class="section map-explorer-section" aria-label="地圖探索">
     <div class="section-heading-row"><div><p class="section-kicker">Explore / 地圖探索</p><h2>打開地圖，看懂桃園房價</h2></div><p class="section-deck">顏色越深代表單價中位越高。點任一行政區，右側即時顯示該區行情與最近成交。</p></div>
     <div class="map-explorer">
-      <div class="me-map-wrap"><svg class="geo-map me-map" viewBox="${GEO.viewBox}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="桃園市十三區房價地圖"><g class="geo-areas">${areas}</g><g class="geo-labels" aria-hidden="true">${labels}</g><g class="geo-glow" aria-hidden="true">${glows}</g></svg>${geoLegend(pmin, pmax)}</div>
+      <div class="me-map-wrap"><div class="me-map-box"><svg class="geo-map me-map" viewBox="${GEO.viewBox}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="桃園市十三區房價地圖，可滾輪縮放、拖曳平移"><g class="geo-areas">${areas}</g><g class="geo-labels" aria-hidden="true">${labels}</g><g class="geo-glow" aria-hidden="true">${glows}</g></svg><div class="me-zoom-ctl"><button type="button" data-zoom="in" aria-label="放大">＋</button><button type="button" data-zoom="out" aria-label="縮小">－</button><button type="button" data-zoom="reset" aria-label="重設視野">⟲</button></div></div>${geoLegend(pmin, pmax)}</div>
       <aside class="me-panel" id="mePanel">${mapPanel(city)}</aside>
     </div>
   </section>`;
@@ -374,13 +421,14 @@ function bindMeEnter() {
 
 function bindMapExplorer() {
   $$('.me-area').forEach(el => {
-    el.addEventListener('click', () => selectMapDistrict(el.dataset.me));
+    el.addEventListener('click', () => { if (meDragged) return; selectMapDistrict(el.dataset.me); });
     el.addEventListener('mouseenter', () => syncDistrictHover(el.dataset.me, true));
     el.addEventListener('mouseleave', () => syncDistrictHover(el.dataset.me, false));
     el.addEventListener('focus', () => syncDistrictHover(el.dataset.me, true));
     el.addEventListener('blur', () => syncDistrictHover(el.dataset.me, false));
   });
   bindMeEnter();
+  setupMapZoom();
 }
 
 function districtMapCircles(city) {
