@@ -774,3 +774,51 @@ body[data-view="district"] .content, body[data-view="project"] .content { paddin
 .geo-glow { pointer-events: none; filter: drop-shadow(0 0 5px rgba(142,202,230,.95)) drop-shadow(0 0 13px rgba(142,202,230,.55)); }
 .geo-glow-path { fill: none; stroke: #8ecae6; stroke-width: 2.6; opacity: 0; transition: opacity .16s ease; }
 .geo-glow-path.on { opacity: 1; }
+
+/* ── 首頁地圖探索：左地圖＋右數據欄 ── */
+.map-explorer-section { }
+.map-explorer { display: grid; grid-template-columns: 1.35fr .95fr; background: var(--night); color: var(--white); border: 1px solid var(--line-dark); border-top: 5px solid var(--gold); min-height: 560px; }
+.me-map-wrap { display: grid; gap: 14px; padding: 24px clamp(14px,2.5vw,34px) 26px; align-content: center; border-right: 1px solid var(--line-dark); }
+.me-map { display: block; margin: 0 auto; width: auto; height: min(560px, 70vh); max-width: 100%; }
+.me-area { stroke: rgba(255,255,255,.5); stroke-width: 1; stroke-linejoin: round; cursor: pointer; transition: fill .18s ease, stroke .16s ease; }
+.me-area:hover, .me-area.is-linked, .me-area:focus-visible { stroke: #8ecae6; stroke-width: 2.4; outline: none; }
+.me-area.is-sel { stroke: var(--gold-light); stroke-width: 3; }
+/* 右欄 */
+.me-panel { padding: 26px clamp(18px,2.4vw,30px); background: var(--night-soft); display: flex; }
+.me-pan-inner { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.me-empty { justify-content: center; }
+.me-hint { color: var(--gold-light); font-size: 13px; letter-spacing: .04em; }
+.me-eyebrow { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); margin: 0; }
+.me-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.me-title { font-family: var(--serif); font-size: 30px; margin: 2px 0 0; color: var(--white); }
+.me-enter { background: none; border: 1px solid var(--gold); color: var(--gold-light); border-radius: 999px; padding: 7px 15px; font-size: 12.5px; cursor: pointer; white-space: nowrap; transition: background .18s ease, color .18s ease; }
+.me-enter:hover { background: var(--gold); color: var(--night); }
+.me-enter.wide { width: 100%; border-radius: 10px; padding: 12px; margin-top: 4px; font-size: 14px; }
+.me-big { font-family: var(--serif); font-size: 52px; line-height: 1; color: var(--gold-light); }
+.me-big small { font-size: 16px; color: rgba(255,255,255,.65); margin-left: 6px; font-family: var(--sans); }
+.me-sub { font-size: 13px; color: rgba(255,255,255,.7); margin: 0; }
+.me-note { font-size: 12.5px; color: rgba(255,255,255,.5); line-height: 1.6; margin: 4px 0 0; }
+.me-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.me-chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.8); }
+.me-chip.up { background: rgba(192,80,77,.2); color: #e9a9a6; }
+.me-chip.down { background: rgba(70,130,110,.2); color: #8fd3bd; }
+.me-stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid var(--line-dark); border-bottom: 1px solid var(--line-dark); padding: 12px 0; }
+.me-stat-row b { font-family: var(--serif); font-size: 22px; display: block; }
+.me-stat-row small { font-size: 11px; color: rgba(255,255,255,.55); }
+.me-block-t { font-size: 12px; letter-spacing: .06em; color: var(--gold-light); margin: 0 0 8px; }
+.me-mix-row { display: grid; grid-template-columns: 62px 1fr 34px; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 5px; color: rgba(255,255,255,.82); }
+.me-mix-track { height: 7px; background: rgba(255,255,255,.1); border-radius: 4px; overflow: hidden; }
+.me-mix-track i { display: block; height: 100%; background: var(--gold); }
+.me-mix-row b { text-align: right; font-size: 12px; }
+.me-proj-list { list-style: none; margin: 0; padding: 0; }
+.me-proj { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line-dark); font-size: 13px; }
+.me-proj-n { color: var(--white); }
+.me-proj-v { font-family: var(--serif); color: var(--gold-light); white-space: nowrap; }
+.me-proj-v small { font-size: 10px; color: rgba(255,255,255,.5); }
+.me-proj.muted { color: rgba(255,255,255,.45); justify-content: flex-start; }
+@media (max-width: 860px) {
+  .map-explorer { grid-template-columns: 1fr; }
+  .me-map-wrap { border-right: none; border-bottom: 1px solid var(--line-dark); }
+  .me-map { height: min(460px, 60vh); }
+  .me-big { font-size: 44px; }
+}

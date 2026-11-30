@@ -33,7 +33,7 @@ const PROJECT_CACHE = {};
 let REDIRECT = {};
 const SNAP = {};
 const PRESALE = {};
-const state = { market: 'presale', month: '', district: '', project: null, range: 24, rankBy: 'price', cityTab: 'rank', projectView: '', projectChip: 'all', projectRows: 50, metric: 'unit', dtab: 'overview', projSort: 'count', presaleRows: 30 };
+const state = { market: 'presale', month: '', district: '', project: null, range: 24, rankBy: 'price', cityTab: 'rank', projectView: '', projectChip: 'all', projectRows: 50, metric: 'unit', dtab: 'overview', projSort: 'count', presaleRows: 30, mapSel: '' };
 
 const fmt = new Intl.NumberFormat('zh-TW');
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -295,6 +295,94 @@ function geoLegend(pmin, pmax) {
   return `<div class="geo-legend"><span class="geo-legend-cap">${marketLabel()}單價中位・${monthLabel(state.month)}</span><div class="geo-legend-bar">${stops}</div><div class="geo-legend-ends"><b>${one(pmin)} 萬</b><b>${one(pmax)} 萬</b></div><p class="geo-legend-note">顏色越深＝單價越高・灰色為資料稀少・滑過亮藍、點擊進入該區完整分析</p></div>`;
 }
 
+// 首頁地圖探索：左地圖＋右數據欄，點區更新右欄（不跳頁）
+function mapExplorer(city) {
+  if (!GEO) return '';
+  const lookup = Object.fromEntries((city.district_ranking || []).map(i => [i.district, i]));
+  const prices = Object.values(lookup).map(i => i.median_unit_price).filter(v => v > 0);
+  const pmin = prices.length ? Math.min(...prices) : 0;
+  const pmax = prices.length ? Math.max(...prices) : 1;
+  const norm = v => (v > 0) ? (pmax > pmin ? (v - pmin) / (pmax - pmin) : 0.5) : null;
+  const areas = Object.values(GEO.districts).map(g => {
+    const it = lookup[g.name] || {};
+    const t = norm(it.median_unit_price);
+    const sel = g.name === state.mapSel ? ' is-sel' : '';
+    const lbl = `${g.name}・${it.median_unit_price ? one(it.median_unit_price) + ' 萬/坪' : '資料稀少'}`;
+    return `<path class="me-area${sel}" data-me="${g.name}" d="${g.path}" fill="${priceFill(t)}" tabindex="0" role="button" aria-label="${esc('選擇 ' + lbl)}"><title>${esc(lbl)}</title></path>`;
+  }).join('');
+  const labels = Object.values(GEO.districts).map(g => {
+    const it = lookup[g.name] || {};
+    const t = norm(it.median_unit_price);
+    const cls = (t != null && t > 0.5) ? ' on-dark' : '';
+    const price = it.median_unit_price ? `<tspan class="geo-price" x="${g.cx}" dy="1.25em">${one(it.median_unit_price)}</tspan>` : '';
+    return `<text class="geo-label${cls}" x="${g.cx}" y="${g.cy}" text-anchor="middle">${g.name.replace('區', '')}${price}</text>`;
+  }).join('');
+  const glows = Object.values(GEO.districts).map(g => `<path class="geo-glow-path" data-glow="${g.name}" d="${g.path}"/>`).join('');
+  return `<section class="section map-explorer-section" aria-label="地圖探索">
+    <div class="section-heading-row"><div><p class="section-kicker">Explore / 地圖探索</p><h2>打開地圖，看懂桃園房價</h2></div><p class="section-deck">顏色越深代表單價中位越高。點任一行政區，右側即時顯示該區行情與最近成交。</p></div>
+    <div class="map-explorer">
+      <div class="me-map-wrap"><svg class="geo-map me-map" viewBox="${GEO.viewBox}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="桃園市十三區房價地圖"><g class="geo-areas">${areas}</g><g class="geo-labels" aria-hidden="true">${labels}</g><g class="geo-glow" aria-hidden="true">${glows}</g></svg>${geoLegend(pmin, pmax)}</div>
+      <aside class="me-panel" id="mePanel">${mapPanel(city)}</aside>
+    </div>
+  </section>`;
+}
+
+function mapPanel(city) {
+  const sel = state.mapSel;
+  if (!sel) {
+    return `<div class="me-pan-inner me-empty">
+      <p class="me-hint">◀ 點地圖上任一行政區</p>
+      <p class="me-eyebrow">${marketLabel()}・桃園市・${monthLabel(state.month)}</p>
+      <div class="me-big">${one(city.median_unit_price)}<small>萬／坪</small></div>
+      <p class="me-sub">全市中位單價・本月 ${n(city.sample_count)} 件成交</p>
+      <p class="me-note">點各區比較房價差異；上方可切換預售／中古與月份，地圖配色會跟著變。</p>
+    </div>`;
+  }
+  const z = (getSnapshot().districts || {})[sel] || {};
+  const mix = (z.trailing_24 || {}).type_mix || [];
+  const seen = new Set(); const projs = [];
+  for (const t of (z.recent_transactions || [])) {
+    const p = t.project || '';
+    if (!p || seen.has(p)) continue; seen.add(p);
+    projs.push({ name: p, unit: t.unit_price, date: t.date });
+    if (projs.length >= 5) break;
+  }
+  const chip = (label, v) => v == null ? '' : `<span class="me-chip ${v > 0 ? 'up' : v < 0 ? 'down' : 'flat'}">${label} ${v > 0 ? '▲' : v < 0 ? '▼' : ''}${Math.abs(v).toFixed(1)}%</span>`;
+  const mixBars = mix.slice(0, 4).map(m => `<div class="me-mix-row"><span>${m.label}</span><span class="me-mix-track"><i style="width:${Math.max(3, m.percentage)}%"></i></span><b>${m.percentage.toFixed(0)}%</b></div>`).join('');
+  const projRows = projs.length ? projs.map(p => `<li class="me-proj"><span class="me-proj-n">${esc(p.name)}</span><span class="me-proj-v">${one(p.unit)}<small> 萬</small></span></li>`).join('') : '<li class="me-proj muted">本月尚無成交建案</li>';
+  return `<div class="me-pan-inner">
+    <div class="me-head"><div><p class="me-eyebrow">${marketLabel()}・${monthLabel(state.month)}</p><h3 class="me-title">${sel}</h3></div><button type="button" class="me-enter" data-me-enter="${sel}">完整分析 →</button></div>
+    <div class="me-big">${one(z.median_unit_price)}<small>萬／坪</small></div>
+    <div class="me-chips">${chip('較上月', z.month_over_month)}${chip('較去年', z.year_over_year)}${z.versus_city != null ? `<span class="me-chip ${z.versus_city > 0 ? 'up' : 'down'}">${z.versus_city > 0 ? '高於' : '低於'}全市 ${Math.abs(z.versus_city).toFixed(1)}%</span>` : ''}</div>
+    <div class="me-stat-row"><div><b>${n(z.sample_count || 0)}</b><small>本月件數</small></div><div><b>${n(z.median_total_price)}</b><small>總價中位（萬）</small></div></div>
+    ${mixBars ? `<div class="me-block"><p class="me-block-t">房型分布（近24月）</p>${mixBars}</div>` : ''}
+    <div class="me-block"><p class="me-block-t">最近成交建案</p><ul class="me-proj-list">${projRows}</ul></div>
+    <button type="button" class="me-enter wide" data-me-enter="${sel}">進入 ${sel} 看全部建案與逐筆成交 →</button>
+  </div>`;
+}
+
+function selectMapDistrict(name) {
+  state.mapSel = (state.mapSel === name) ? '' : name;
+  const panel = $('#mePanel'); if (panel) panel.innerHTML = mapPanel(getSnapshot().city);
+  $$('.me-area').forEach(p => p.classList.toggle('is-sel', p.dataset.me === state.mapSel));
+  bindMeEnter();
+}
+
+function bindMeEnter() {
+  $$('[data-me-enter]').forEach(b => b.addEventListener('click', () => navigate({district: b.dataset.meEnter})));
+}
+
+function bindMapExplorer() {
+  $$('.me-area').forEach(el => {
+    el.addEventListener('click', () => selectMapDistrict(el.dataset.me));
+    el.addEventListener('mouseenter', () => syncDistrictHover(el.dataset.me, true));
+    el.addEventListener('mouseleave', () => syncDistrictHover(el.dataset.me, false));
+    el.addEventListener('focus', () => syncDistrictHover(el.dataset.me, true));
+    el.addEventListener('blur', () => syncDistrictHover(el.dataset.me, false));
+  });
+  bindMeEnter();
+}
+
 function districtMapCircles(city) {
   const lookup = Object.fromEntries((city.district_ranking || []).map(item => [item.district,item]));
   const maxCount = Math.max(...Object.values(lookup).map(item => item.sample_count), 1);
@@ -345,6 +433,7 @@ function renderCity() {
   const incompleteText = statusSentence();
   const s = summaryFor(null);
   $('#cityView').innerHTML = `
+    ${mapExplorer(city)}
     <section class="section" aria-labelledby="cityTitle">
       <div class="section-heading-row"><div><p class="section-kicker">Market Snapshot / ${state.month}</p><h2 id="cityTitle">桃園市成交快照</h2></div><p class="section-deck">${incompleteText}。單價採去車位後的中位數，避免少數極端交易扭曲市場中心。</p></div>
       <div class="kpi-grid">
@@ -725,6 +814,7 @@ function bindRenderedEvents() {
     element.addEventListener('focus', () => syncDistrictHover(element.dataset.district, true));
     element.addEventListener('blur', () => syncDistrictHover(element.dataset.district, false));
   });
+  bindMapExplorer();
   $('#backToCity')?.addEventListener('click', () => navigate({district:''}));
   $('#crumbCity')?.addEventListener('click', e => { e.preventDefault(); navigate({district:''}); });
   $$('.linked-project').forEach(el => el.addEventListener('click', () => { location.href = '/project/' + el.dataset.pid + '/'; }));
