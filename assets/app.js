@@ -28,7 +28,7 @@ const DTABS = [
   {k:'projects', t:'預售建案'}, {k:'people', t:'人口與所得'}
 ];
 
-let DATA = null, PROJECTS = null, POPULATION = null;
+let DATA = null, PROJECTS = null, POPULATION = null, GEO = null;
 const PROJECT_CACHE = {};
 let REDIRECT = {};
 const SNAP = {};
@@ -255,7 +255,47 @@ function rankingPanel(city) {
   return `<div class="data-panel"><div class="panel-head"><div><h3>行政區排行</h3><p>${monthLabel(state.month)}・點擊進入區域分析</p></div><div class="rank-switch"><button type="button" data-rank="price" class="${state.rankBy==='price'?'is-active':''}">單價</button><button type="button" data-rank="volume" class="${state.rankBy==='volume'?'is-active':''}">量能</button></div></div><div class="ranking">${rows || '<div class="empty-state">本月尚無排行資料</div>'}</div></div>`;
 }
 
+// 色階：單價越高越深（淺藍灰 → 深墨藍）；t 為 null 代表資料稀少，給中性灰
+function priceFill(t) {
+  if (t == null) return '#dfe3e2';
+  const a = [214, 226, 236], b = [15, 35, 57];
+  const c = a.map((v, i) => Math.round(v + (b[i] - v) * Math.max(0, Math.min(1, t))));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
 function districtMap(city) {
+  if (!GEO) return districtMapCircles(city);
+  const lookup = Object.fromEntries((city.district_ranking || []).map(i => [i.district, i]));
+  const prices = Object.values(lookup).map(i => i.median_unit_price).filter(v => v > 0);
+  const pmin = prices.length ? Math.min(...prices) : 0;
+  const pmax = prices.length ? Math.max(...prices) : 1;
+  const norm = v => (v > 0) ? (pmax > pmin ? (v - pmin) / (pmax - pmin) : 0.5) : null;
+  const areas = Object.values(GEO.districts).map(g => {
+    const it = lookup[g.name] || { sample_count: 0, median_unit_price: null };
+    const t = norm(it.median_unit_price);
+    const cur = g.name === state.district ? ' is-current' : '';
+    const priceTxt = it.median_unit_price ? `${one(it.median_unit_price)} 萬／坪` : '資料稀少';
+    const lbl = `${g.name}・${priceTxt}・${n(it.sample_count || 0)} 件`;
+    return `<path class="geo-area linked-district${cur}" data-district="${g.name}" d="${g.path}" fill="${priceFill(t)}" tabindex="0" role="button" aria-label="${esc('進入 ' + lbl)}"><title>${esc(lbl)}</title></path>`;
+  }).join('');
+  const labels = Object.values(GEO.districts).map(g => {
+    const it = lookup[g.name] || {};
+    const t = norm(it.median_unit_price);
+    const cls = (t != null && t > 0.5) ? ' on-dark' : '';
+    const price = it.median_unit_price ? `<tspan class="geo-price" x="${g.cx}" dy="1.25em">${one(it.median_unit_price)}</tspan>` : '';
+    return `<text class="geo-label${cls}" x="${g.cx}" y="${g.cy}" text-anchor="middle" data-district="${g.name}">${g.name.replace('區', '')}${price}</text>`;
+  }).join('');
+  const glows = Object.values(GEO.districts).map(g => `<path class="geo-glow-path" data-glow="${g.name}" d="${g.path}"/>`).join('');
+  return `<div class="geo-map-wrap"><svg class="geo-map" viewBox="${GEO.viewBox}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="桃園市十三區房價地圖，顏色越深代表單價越高"><g class="geo-areas">${areas}</g><g class="geo-labels" aria-hidden="true">${labels}</g><g class="geo-glow" aria-hidden="true">${glows}</g></svg>${geoLegend(pmin, pmax)}</div>`;
+}
+
+function geoLegend(pmin, pmax) {
+  if (!(pmax > pmin)) return '';
+  const stops = [0, .25, .5, .75, 1].map(t => `<i style="background:${priceFill(t)}"></i>`).join('');
+  return `<div class="geo-legend"><span class="geo-legend-cap">${marketLabel()}單價中位・${monthLabel(state.month)}</span><div class="geo-legend-bar">${stops}</div><div class="geo-legend-ends"><b>${one(pmin)} 萬</b><b>${one(pmax)} 萬</b></div><p class="geo-legend-note">顏色越深＝單價越高・灰色為資料稀少・滑過亮藍、點擊進入該區完整分析</p></div>`;
+}
+
+function districtMapCircles(city) {
   const lookup = Object.fromEntries((city.district_ranking || []).map(item => [item.district,item]));
   const maxCount = Math.max(...Object.values(lookup).map(item => item.sample_count), 1);
   const nodes = DATA.meta.districts.filter(d=>d).map(district => {
@@ -326,7 +366,7 @@ function cityTabMenu() {
   const tabs = [
     {k:'rank', n:'01', t:'房價排行', d:'各區單價高低與本月熱區'},
     {k:'grid', n:'02', t:'桃園13區房市', d:'逐區點入看價格、人口、建案'},
-    {k:'map',  n:'03', t:'地圖看數據', d:'相對位置與成交熱度'},
+    {k:'map',  n:'03', t:'地圖看數據', d:'行政區界・顏色深淺看單價'},
     {k:'tx',   n:'04', t:'逐筆成交', d:'查詢最新完整實登'},
     {k:'people', n:'05', t:'人口×房價', d:'各區人口與房價年增交叉'}
   ];
@@ -337,7 +377,7 @@ function cityTabContent(city) {
   if (state.cityTab === 'grid')
     return `<div class="section-heading-row"><div><p class="section-kicker">Districts / 13</p><h2>桃園十三區，不是一個市場</h2></div><p class="section-deck">各區產品組成與熱度差異很大。點任一區，價格趨勢、分位、人口與成交明細會沿用目前市場與月份。</p></div>${districtGrid(city)}`;
   if (state.cityTab === 'map')
-    return `<div class="section-heading-row"><div><p class="section-kicker">Map / 地圖看數據</p><h2>地圖上的成交熱度</h2></div><p class="section-deck">圓點大小代表本月成交量，點下去看該區完整分析。</p></div><div class="district-layout single">${districtMap(city)}</div>`;
+    return `<div class="section-heading-row"><div><p class="section-kicker">Map / 地圖看數據</p><h2>地圖上的房價深淺</h2></div><p class="section-deck">依行政區界著色，顏色越深代表單價中位越高；滑過會亮起淺藍，點下去看該區完整分析。</p></div><div class="district-layout single map">${districtMap(city)}</div>`;
   if (state.cityTab === 'tx')
     return `<div class="section-heading-row"><div><p class="section-kicker">Transactions / 逐筆成交</p><h2>全市最新逐筆成交</h2></div><p class="section-deck">彙整各區最新登錄，切換月份後停在你選定的觀察點。</p></div>${cityTransactions()}`;
   if (state.cityTab === 'people')
@@ -699,6 +739,7 @@ function bindRenderedEvents() {
 
 function syncDistrictHover(district, active) {
   $$(`.linked-district[data-district="${CSS.escape(district)}"]`).forEach(element => element.classList.toggle('is-linked',active));
+  $$(`.geo-glow-path[data-glow="${CSS.escape(district)}"]`).forEach(element => element.classList.toggle('on',active));
 }
 
 function updateHero() {
@@ -842,6 +883,7 @@ async function loadData() {
     DATA = await response.json();
     const side = async (rel, fallback) => { try { const r = await fetch(asset(rel), {cache:'no-store'}); return r.ok ? await r.json() : fallback; } catch (_) { return fallback; } };
     POPULATION = await side('data/population.json', DATA.population || null) || DATA.population || null;
+    GEO = await side('data/geo/taoyuan_districts.json', null);
     readUrlState();
     if (state.project) await ensureRedirect();
     setupControls(); updateUrl(true); await ensureViewData(); render();
