@@ -1,5 +1,5 @@
 {
- "total": 64,
+ "total": 65,
  "mapped": 12,
  "items": [
   {
@@ -93,7 +93,7 @@
   {
    "source_name": "?讀伊頓",
    "district": "桃園區",
-   "affected": 159,
+   "affected": 161,
    "mapped": true,
    "canonical": "悅讀伊頓",
    "status": "mapped"
@@ -101,7 +101,7 @@
   {
    "source_name": "HLV.?",
    "district": "中壢區",
-   "affected": 152,
+   "affected": 153,
    "mapped": true,
    "canonical": "HLV‧栢",
    "status": "mapped"
@@ -139,17 +139,17 @@
    "status": "unresolved"
   },
   {
-   "source_name": "鉅慶森?家",
-   "district": "龜山區",
-   "affected": 105,
+   "source_name": "中?時代廣場/中??GARDEN",
+   "district": "桃園區",
+   "affected": 108,
    "mapped": false,
    "canonical": null,
    "status": "unresolved"
   },
   {
-   "source_name": "中?時代廣場/中??GARDEN",
-   "district": "桃園區",
-   "affected": 90,
+   "source_name": "鉅慶森?家",
+   "district": "龜山區",
+   "affected": 105,
    "mapped": false,
    "canonical": null,
    "status": "unresolved"
@@ -163,16 +163,16 @@
    "status": "unresolved"
   },
   {
-   "source_name": "逸偉?淳青",
-   "district": "中壢區",
-   "affected": 81,
+   "source_name": "百川峰?B",
+   "district": "桃園區",
+   "affected": 86,
    "mapped": false,
    "canonical": null,
    "status": "unresolved"
   },
   {
-   "source_name": "百川峰?B",
-   "district": "桃園區",
+   "source_name": "逸偉?淳青",
+   "district": "中壢區",
    "affected": 81,
    "mapped": false,
    "canonical": null,
@@ -182,6 +182,14 @@
    "source_name": "高誠君?",
    "district": "大園區",
    "affected": 78,
+   "mapped": false,
+   "canonical": null,
+   "status": "unresolved"
+  },
+  {
+   "source_name": "宜誠?左岸",
+   "district": "中壢區",
+   "affected": 77,
    "mapped": false,
    "canonical": null,
    "status": "unresolved"
@@ -211,9 +219,9 @@
    "status": "unresolved"
   },
   {
-   "source_name": "宜誠?左岸",
-   "district": "中壢區",
-   "affected": 72,
+   "source_name": "富堡知音?",
+   "district": "龜山區",
+   "affected": 70,
    "mapped": false,
    "canonical": null,
    "status": "unresolved"
@@ -221,7 +229,7 @@
   {
    "source_name": "百川峰?A",
    "district": "桃園區",
-   "affected": 66,
+   "affected": 69,
    "mapped": false,
    "canonical": null,
    "status": "unresolved"
@@ -237,7 +245,15 @@
   {
    "source_name": "澄?",
    "district": "大園區",
-   "affected": 44,
+   "affected": 47,
+   "mapped": false,
+   "canonical": null,
+   "status": "unresolved"
+  },
+  {
+   "source_name": "京澄卓?",
+   "district": "桃園區",
+   "affected": 45,
    "mapped": false,
    "canonical": null,
    "status": "unresolved"
@@ -251,6 +267,14 @@
    "status": "unresolved"
   },
   {
+   "source_name": "鵬躍?",
+   "district": "蘆竹區",
+   "affected": 41,
+   "mapped": false,
+   "canonical": null,
+   "status": "unresolved"
+  },
+  {
    "source_name": "百俊吾?",
    "district": "桃園區",
    "affected": 40,
@@ -259,16 +283,16 @@
    "status": "unresolved"
   },
   {
-   "source_name": "?湖薈",
-   "district": "八德區",
-   "affected": 39,
+   "source_name": "?恬",
+   "district": "大園區",
+   "affected": 40,
    "mapped": false,
    "canonical": null,
    "status": "unresolved"
   },
   {
-   "source_name": "?恬",
-   "district": "大園區",
+   "source_name": "?湖薈",
+   "district": "八德區",
    "affected": 39,
    "mapped": false,
    "canonical": null,
@@ -293,7 +317,7 @@
   {
    "source_name": "?盈千江墨",
    "district": "平鎮區",
-   "affected": 32,
+   "affected": 33,
    "mapped": false,
    "canonical": null,
    "status": "unresolved"
@@ -301,14 +325,6 @@
   {
    "source_name": "北海豐?",
    "district": "平鎮區",
-   "affected": 30,
-   "mapped": false,
-   "canonical": null,
-   "status": "unresolved"
-  },
-  {
-   "source_name": "鵬躍?",
-   "district": "蘆竹區",
    "affected": 30,
    "mapped": false,
    "canonical": null,
@@ -325,15 +341,31 @@
   {
    "source_name": "?盈花靜院",
    "district": "中壢區",
-   "affected": 24,
+   "affected": 25,
    "mapped": false,
    "canonical": null,
    "status": "unresolved"
   },
   {
-   "source_name": "京澄卓?",
-   "district": "桃園區",
-   "affected": 19,
+   "source_name": "丰嶺?林",
+   "district": "龜山區",
+   "affected": 25,
+   "mapped": false,
+   "canonical": null,
+   "status": "unresolved"
+  },
+  {
+   "source_name": "弘達時?",
+   "district": "大溪區",
+   "affected": 20,
+   "mapped": false,
+   "canonical": null,
+   "status": "unresolved"
+  },
+  {
+   "source_name": "益欣?陽",
+   "district": "中壢區",
+   "affected": 20,
    "mapped": false,
    "canonical": null,
    "status": "unresolved"
@@ -342,14 +374,6 @@
    "source_name": "永華?",
    "district": "觀音區",
    "affected": 18,
-   "mapped": false,
-   "canonical": null,
-   "status": "unresolved"
-  },
-  {
-   "source_name": "弘達時?",
-   "district": "大溪區",
-   "affected": 17,
    "mapped": false,
    "canonical": null,
    "status": "unresolved"
@@ -485,22 +509,6 @@
   {
    "source_name": "山榆柏?",
    "district": "大園區",
-   "affected": 1,
-   "mapped": false,
-   "canonical": null,
-   "status": "unresolved"
-  },
-  {
-   "source_name": "益欣?陽",
-   "district": "中壢區",
-   "affected": 1,
-   "mapped": false,
-   "canonical": null,
-   "status": "unresolved"
-  },
-  {
-   "source_name": "丰嶺?林",
-   "district": "龜山區",
    "affected": 1,
    "mapped": false,
    "canonical": null,

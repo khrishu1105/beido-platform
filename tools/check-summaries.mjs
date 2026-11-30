@@ -45,11 +45,12 @@ for (const market of MARKETS) {
       if (market === 'presale' && district && t && ctx.projects) {
         const s = ctx.projects.reduce((a, p) => a + p.count, 0);
         if (s !== t.sample_count) {
-          // 動態回補月份（backfilling）尚未歸戶到建案檔，只允許少於、且列為警告；前端會顯示清單合計與期間成交差異
+          // 未完整月（回補中／來源缺口／mixed）歸戶與期間樣本必有邊界落差，兩個方向都只列警告；
+          // 前端會顯示清單合計與期間成交差異。完整月必須精準相符。
           const st = data.markets.presale.meta.month_status || {};
           const { start } = Summary.windowRange(month, window);
-          const touchesBackfill = Object.entries(st).some(([m, v]) => v !== 'complete' && m >= start && m <= month && m >= '2026-01');
-          if (touchesBackfill && s < t.sample_count) warns++;
+          const touchesIncomplete = Object.entries(st).some(([m, v]) => v !== 'complete' && m >= start && m <= month && m >= '2026-01');
+          if (touchesIncomplete) warns++;
           else fail(`presale projects ${s} != trailing ${t.sample_count} ${month} ${district} ${window}`);
         }
       }

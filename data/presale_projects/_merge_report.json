@@ -136,19 +136,19 @@
   },
   {
    "district": "中壢區",
-   "name": "大睦 i-CITY A19",
-   "from": [
-    "大睦 i-CITY A19",
-    "大睦i-CITY A19"
-   ]
-  },
-  {
-   "district": "中壢區",
    "name": "禾林 RICH ONE 3",
    "from": [
     "禾林 RICH ONE 3",
     "禾林RICH ONE 3",
     "禾林RICH ONE3"
+   ]
+  },
+  {
+   "district": "中壢區",
+   "name": "大睦 i-CITY A19",
+   "from": [
+    "大睦 i-CITY A19",
+    "大睦i-CITY A19"
    ]
   },
   {
@@ -197,6 +197,14 @@
    "from": [
     "北海豐悅",
     "北海豐?"
+   ]
+  },
+  {
+   "district": "新屋區",
+   "name": "成裕ONE",
+   "from": [
+    "成裕ONE",
+    "成裕one"
    ]
   },
   {
@@ -488,12 +496,12 @@
   },
   {
    "district": "中壢區",
-   "name": "?盈東籬下",
+   "name": "益欣?陽",
    "unresolved": true
   },
   {
    "district": "中壢區",
-   "name": "益欣?陽",
+   "name": "?盈東籬下",
    "unresolved": true
   },
   {
@@ -583,12 +591,12 @@
   },
   {
    "district": "桃園區",
-   "name": "百川峰?B",
+   "name": "耑?",
    "unresolved": true
   },
   {
    "district": "桃園區",
-   "name": "耑?",
+   "name": "百川峰?B",
    "unresolved": true
   },
   {
@@ -633,12 +641,12 @@
   },
   {
    "district": "觀音區",
-   "name": "帝?德裝 德尊區",
+   "name": "旭日?",
    "unresolved": true
   },
   {
    "district": "觀音區",
-   "name": "旭日?",
+   "name": "帝?德裝 德尊區",
    "unresolved": true
   },
   {
@@ -654,6 +662,11 @@
   {
    "district": "龜山區",
    "name": "鉅慶森?家",
+   "unresolved": true
+  },
+  {
+   "district": "龜山區",
+   "name": "富堡知音?",
    "unresolved": true
   },
   {
