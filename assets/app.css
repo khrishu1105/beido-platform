@@ -893,9 +893,9 @@ body[data-view="district"] .content, body[data-view="project"] .content { paddin
 .mm-pin:hover { stroke: #0c1a2b; stroke-width: 2; }
 .mm-pin.is-sel { stroke: var(--gold); stroke-width: 2.6; }
 /* 行政區標籤：遠端顯示，放大淡出 */
-.mm-dlabel { font-family: var(--sans); font-weight: 600; font-size: 1150px; fill: #16324f; paint-order: stroke; stroke: rgba(255,255,255,.72); stroke-width: 280px; stroke-linejoin: round; transition: opacity .3s ease; }
+.mm-dlabel { font-family: var(--sans); font-weight: 700; font-size: calc(var(--lf,1150px) * 1.4); fill: #16324f; paint-order: stroke; stroke: rgba(255,255,255,.75); stroke-width: calc(var(--lf,1150px) * .3); stroke-linejoin: round; transition: opacity .3s ease; }
 .mm-dlabel.on-dark { fill: #fffdf8; stroke: rgba(9,20,33,.42); }
-.mm-dprice { font-size: 780px; font-weight: 500; }
+.mm-dprice { font-size: calc(var(--lf,780px) * .82); font-weight: 500; }
 .mm.zoom-mid .mm-dlabels { opacity: .45; } .mm.zoom-near .mm-dlabels { opacity: 0; }
 /* 控制鈕／圖例／右欄 */
 .mm-zoom-ctl { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
@@ -915,7 +915,7 @@ body[data-view="district"] .content, body[data-view="project"] .content { paddin
 /* 路名（近端才顯示）*/
 .mm-rlabels { opacity: 0; transition: opacity .3s ease; pointer-events: none; }
 .mm.zoom-near .mm-rlabels { opacity: 1; }
-.mm-rlabel { font-family: var(--sans); font-size: 85px; fill: #37434d; paint-order: stroke; stroke: #c7d1da; stroke-width: 26px; stroke-linejoin: round; text-anchor: middle; }
+.mm-rlabel { font-family: var(--sans); font-size: calc(var(--lf,85px) * .8); fill: #37434d; paint-order: stroke; stroke: #c7d1da; stroke-width: calc(var(--lf,85px) * .28); stroke-linejoin: round; text-anchor: middle; }
 /* 建案卡詳情 */
 .mm-card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; border-top: 1px solid var(--line-dark); padding-top: 12px; margin-top: 2px; }
 .mm-card-grid div { display: flex; flex-direction: column; }
@@ -928,3 +928,12 @@ body[data-view="district"] .content, body[data-view="project"] .content { paddin
 .mm-river { fill: none; stroke: #7fa8c9; stroke-width: 1.2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .mm-waterbody { fill: #aecde4; stroke: #7fa8c9; stroke-width: .6; vector-effect: non-scaling-stroke; }
 .mm-park { fill: #b7d2ad; opacity: .55; stroke: none; }
+/* 重劃區／生活圈 界線＋標名 */
+.mm-zones { opacity: 0; transition: opacity .35s ease; pointer-events: none; }
+.mm.zoom-mid .mm-zones, .mm.zoom-near .mm-zones { opacity: .68; }
+.mm-zone { fill: none; stroke: var(--gold); stroke-width: 1.9; stroke-dasharray: 9 6; vector-effect: non-scaling-stroke; }
+.mm-zlabel { font-family: var(--serif); font-weight: 600; font-size: var(--lf,650px); fill: #7a5f2e; paint-order: stroke; stroke: rgba(255,253,248,.88); stroke-width: calc(var(--lf,650px) * .28); stroke-linejoin: round; text-anchor: middle; opacity: 0; transition: opacity .3s ease; pointer-events: none; }
+.mm-zlabel.feat { font-size: calc(var(--lf,650px) * 1.22); }
+.mm.zoom-far .mm-zlabel.feat { opacity: .95; }
+.mm.zoom-mid .mm-zlabel { opacity: .95; }
+.mm.zoom-near .mm-zlabel { opacity: .9; }

@@ -518,7 +518,8 @@ function bindShangquan() {
 }
 
 // ══════ 統一主地圖：全市著色 → 放大見社區，單一連續縮放 ══════
-let MM_VIEW = null, MM_FULL = null, MM_ROADS = null, MM_WATER = null, MM_DBBOX = null, MM_LOADING = null, MM_TRIED = false, MM_ANIM = null;
+let MM_VIEW = null, MM_FULL = null, MM_ROADS = null, MM_WATER = null, MM_ZONES = null, MM_DBBOX = null, MM_LOADING = null, MM_TRIED = false, MM_ANIM = null;
+const MM_FEAT = new Set(['青埔', '航空城', '藝文特區', '中路特區', '經國特區', '小檜溪', 'A7體大', '中壢車站', '桃園車站', '大竹', '龍岡', '觀音工業區', '林口特定區']);
 function mmProj() { const b = GEO.base_twd97; return { ox: X => +(X - b.x).toFixed(1), oy: Y => +(b.y - Y).toFixed(1) }; }
 function mmDistrictBBox() {
   if (MM_DBBOX) return MM_DBBOX;
@@ -536,11 +537,11 @@ function ensureMainMap() {
   if (MM_LOADING) return;
   const g = rel => fetch(asset(rel), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
   MM_LOADING = Promise.all([
-    ensureProjectsIndex(), g('data/geo/roads_taoyuan.json'), g('data/geo/shangquan_qingpu.json'), g('data/geo/water_taoyuan.json')
-  ]).then(([, cityR, qp, water]) => {
+    ensureProjectsIndex(), g('data/geo/roads_taoyuan.json'), g('data/geo/shangquan_qingpu.json'), g('data/geo/water_taoyuan.json'), g('data/geo/zones_taoyuan.json')
+  ]).then(([, cityR, qp, water, zones]) => {
     MM_ROADS = { roads: [], rail: [] };
     for (const src of [cityR, qp]) if (src) { MM_ROADS.roads.push(...(src.roads || [])); MM_ROADS.rail.push(...(src.rail || [])); }
-    MM_WATER = water;
+    MM_WATER = water; MM_ZONES = zones;
     MM_TRIED = true; MM_LOADING = null; sqPidMeta = null; render();
   });
 }
@@ -583,6 +584,18 @@ function mainMap() {
       + (MM_WATER.water || []).map(p => `<polygon class="mm-waterbody" points="${polyPts(p.poly)}"/>`).join('')
       + (MM_WATER.waterways || []).filter(r => r.name).map(r => `<polyline class="mm-river" points="${r.pts.map(p => ox(p[0]) + ',' + oy(p[1])).join(' ')}"><title>${esc(r.name)}</title></polyline>`).join('');
   }
+  let zones = '', zlabels = '';
+  if (MM_ZONES) {
+    zones = (MM_ZONES.zones || []).map(z => {
+      if (z.poly && z.poly.length) return `<polygon class="mm-zone" points="${z.poly.map(p => ox(p[0]) + ',' + oy(p[1])).join(' ')}"/>`;
+      if (z.cx && z.r) return `<circle class="mm-zone" cx="${ox(z.cx)}" cy="${oy(z.cy)}" r="${z.r}"/>`;
+      return '';
+    }).join('');
+    zlabels = (MM_ZONES.zones || []).map(z => {
+      const nm = z.short || z.name;
+      return `<text class="mm-zlabel${MM_FEAT.has(nm) ? ' feat' : ''}" x="${ox(z.cx)}" y="${oy(z.cy)}">${esc(nm)}</text>`;
+    }).join('');
+  }
   const meta = sqBuildMeta() || {};
   const bv = Object.entries(GEO_PROJ);
   const bp = bv.map(([pid]) => (meta[pid] || {}).med).filter(v => v > 0).sort((a, b) => a - b);
@@ -601,10 +614,12 @@ function mainMap() {
         <g class="mm-districts">${districts}</g>
         <g class="mm-glow" aria-hidden="true">${glows}</g>
         <g class="mm-water" aria-hidden="true">${water}</g>
+        <g class="mm-zones" aria-hidden="true">${zones}</g>
         <g class="mm-roads" aria-hidden="true">${roads}</g>
         <g class="mm-pins">${pins}</g>
         <g class="mm-rlabels" aria-hidden="true">${roadLabels}</g>
         <g class="mm-dlabels" aria-hidden="true">${dlabels}</g>
+        <g class="mm-zlabels" aria-hidden="true">${zlabels}</g>
       </svg>
       <div class="mm-zoom-ctl"><button type="button" data-mz="in" aria-label="放大">＋</button><button type="button" data-mz="out" aria-label="縮小">－</button><button type="button" data-mz="reset" aria-label="回全市">⟲</button></div>
       ${geoLegend(dmin, dmax)}</div>
@@ -648,6 +663,7 @@ function mmApply(svg) {
   const r = svg.getBoundingClientRect();
   const pxPerU = r.width / MM_VIEW.w;
   svg.style.setProperty('--pr', (5.5 / (pxPerU || 1)) + 'px');
+  svg.style.setProperty('--lf', (13 / (pxPerU || 1)) + 'px');
   svg.style.touchAction = scale > 1.05 ? 'none' : 'auto';
 }
 function mmClamp() {
