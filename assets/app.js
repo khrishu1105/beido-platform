@@ -748,6 +748,98 @@ function setupMainMap() {
   bindMmEnter();
 }
 
+// ══════ MapLibre GL 主地圖（WebGL，取代 SVG）══════
+let MAP = null, MAP_READY = false, DISTRICTS_GJ = null;
+const GJ = id => asset('data/geo/geojson/' + id + '.geojson');
+
+function mapHostHTML() {
+  return `<section class="section mainmap-section" aria-label="桃園房價主地圖">
+    <div class="section-heading-row"><div><p class="section-kicker">Map / 桃園房價地圖</p><h2>看懂桃園房價</h2></div><p class="section-deck">顏色越深＝單價中位越高。滑動、縮放看各區、生活圈與每一棟建案；點建案看成交行情。</p></div>
+    <div class="mm-layout"><div class="mm-map-box"><div id="mlmap" class="mlmap"></div><div id="mmLegend" class="geo-legend"></div></div>
+    <aside class="mm-panel" id="mmPanel">${mainPanel()}</aside></div></section>`;
+}
+function ensureMapHost() {
+  const host = $('#mapHost'); if (!host) return;
+  if (!host.dataset.init) { host.innerHTML = mapHostHTML(); host.dataset.init = '1'; bindMmEnter(); initMapLibre(); }
+}
+function initMapLibre() {
+  if (MAP || !window.maplibregl) return;
+  MAP = new maplibregl.Map({
+    container: 'mlmap',
+    style: { version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf', sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#c6d0d9' } }] },
+    center: [121.11, 24.99], zoom: 9.9, minZoom: 8.5, maxZoom: 17.5,
+    maxBounds: [[120.80, 24.52], [121.60, 25.25]], attributionControl: false, dragRotate: false, pitchWithRotate: false
+  });
+  MAP.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  window.MAP = MAP;
+  MAP.on('load', async () => {
+    try { DISTRICTS_GJ = await fetch(GJ('districts')).then(r => r.json()); } catch (_) { DISTRICTS_GJ = { type: 'FeatureCollection', features: [] }; }
+    MAP.addSource('districts', { type: 'geojson', data: DISTRICTS_GJ });
+    ['zones', 'water', 'roads', 'buildings'].forEach(id => MAP.addSource(id, { type: 'geojson', data: GJ(id) }));
+    mapAddLayers(); mapBindInteractions(); MAP_READY = true; updateDistrictColors();
+  });
+}
+function mapAddLayers() {
+  const F = ['Noto Sans Regular'], FB = ['Noto Sans Bold'];
+  const L = (o) => MAP.addLayer(o);
+  L({ id: 'district-fill', type: 'fill', source: 'districts', paint: { 'fill-color': ['coalesce', ['get', 'pcolor'], '#b9c4cf'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10, 1, 12.5, 0.9, 14, 0.35] } });
+  L({ id: 'district-outline', type: 'line', source: 'districts', paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 13, 1.6], 'line-opacity': 0.7 } });
+  L({ id: 'park-fill', type: 'fill', source: 'water', filter: ['==', ['get', 'kind'], 'park'], minzoom: 11, paint: { 'fill-color': '#9ec49a', 'fill-opacity': 0.5 } });
+  L({ id: 'water-fill', type: 'fill', source: 'water', filter: ['==', ['get', 'kind'], 'water'], minzoom: 10, paint: { 'fill-color': '#9fc2de', 'fill-opacity': 0.85 } });
+  L({ id: 'river-line', type: 'line', source: 'water', filter: ['==', ['get', 'kind'], 'river'], minzoom: 11.5, paint: { 'line-color': '#7fa8c9', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 15, 2.2] } });
+  L({ id: 'zone-fill', type: 'fill', source: 'zones', minzoom: 10, paint: { 'fill-color': '#b7965b', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.05, 13, 0.14] } });
+  L({ id: 'zone-outline', type: 'line', source: 'zones', minzoom: 10, paint: { 'line-color': '#9c7b3c', 'line-width': 1.4, 'line-dasharray': [3, 2], 'line-opacity': 0.75 } });
+  L({ id: 'road-line', type: 'line', source: 'roads', filter: ['==', ['get', 'kind'], 'road'], minzoom: 10, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'cls'], 'motorway', '#efb54a', 'trunk', '#f3c468', 'primary', '#f6d784', '#ffffff'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['match', ['get', 'cls'], 'motorway', 1.6, 'trunk', 1.3, 'primary', 1, 0.4], 15, ['match', ['get', 'cls'], 'motorway', 6, 'trunk', 5, 'primary', 4, 2.2]] } });
+  L({ id: 'rail-line', type: 'line', source: 'roads', filter: ['==', ['get', 'kind'], 'rail'], minzoom: 11, paint: { 'line-color': '#8a94a0', 'line-width': 1.2, 'line-dasharray': [3, 2] } });
+  L({ id: 'building-circle', type: 'circle', source: 'buildings', minzoom: 12, paint: { 'circle-color': ['case', ['==', ['get', 'med'], null], '#9aa6b2', ['interpolate', ['linear'], ['get', 'med'], 22, '#84b4d4', 42, '#43719f', 75, '#11243a']], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 2.2, 14, 4.5, 17, 9], 'circle-stroke-color': '#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 12, 0.4, 15, 1.1], 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 11.8, 0, 12.4, 1] } });
+  L({ id: 'zone-label', type: 'symbol', source: 'zones', minzoom: 9.5, maxzoom: 15, layout: { 'text-field': ['get', 'short'], 'text-font': FB, 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 11, 14, 15], 'text-max-width': 6, 'symbol-sort-key': 1 }, paint: { 'text-color': '#6e551f', 'text-halo-color': 'rgba(255,253,248,.92)', 'text-halo-width': 1.6 } });
+  L({ id: 'road-label', type: 'symbol', source: 'roads', filter: ['all', ['==', ['get', 'kind'], 'road'], ['in', ['get', 'cls'], ['literal', ['motorway', 'trunk', 'primary', 'secondary']]]], minzoom: 13, layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': F, 'text-size': 11 }, paint: { 'text-color': '#37434d', 'text-halo-color': '#c6d0d9', 'text-halo-width': 1.6 } });
+  L({ id: 'building-label', type: 'symbol', source: 'buildings', minzoom: 15, layout: { 'text-field': ['get', 'name'], 'text-font': F, 'text-size': 11, 'text-offset': [0, 1], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': '#1a2a3a', 'text-halo-color': '#fff', 'text-halo-width': 1.4 } });
+  L({ id: 'district-label', type: 'symbol', source: 'districts', maxzoom: 12, layout: { 'text-field': ['coalesce', ['get', 'plabel'], ['get', 'name']], 'text-font': FB, 'text-size': ['interpolate', ['linear'], ['zoom'], 9, 13, 11.5, 18], 'text-max-width': 8, 'symbol-sort-key': 0 }, paint: { 'text-color': '#16324f', 'text-halo-color': 'rgba(255,255,255,.85)', 'text-halo-width': 1.8 } });
+}
+function updateDistrictColors() {
+  if (!MAP_READY || !DISTRICTS_GJ) return;
+  const ranking = (getSnapshot().city.district_ranking) || [];
+  const lookup = Object.fromEntries(ranking.map(i => [i.district, i]));
+  const prices = ranking.map(i => i.median_unit_price).filter(v => v > 0);
+  const pmin = prices.length ? Math.min(...prices) : 0, pmax = prices.length ? Math.max(...prices) : 1;
+  const norm = v => (v > 0) ? (pmax > pmin ? (v - pmin) / (pmax - pmin) : 0.5) : null;
+  const feats = DISTRICTS_GJ.features.map(f => {
+    const it = lookup[f.properties.name] || {};
+    return { type: 'Feature', geometry: f.geometry, properties: { name: f.properties.name, slug: f.properties.slug, pcolor: priceFill(norm(it.median_unit_price)), plabel: f.properties.name.replace('區', '') + (it.median_unit_price ? '\n' + one(it.median_unit_price) + ' 萬/坪' : '') } };
+  });
+  const src = MAP.getSource('districts'); if (src) src.setData({ type: 'FeatureCollection', features: feats });
+  const lg = $('#mmLegend');
+  if (lg && prices.length) lg.innerHTML = `<span class="geo-legend-cap">${marketLabel()}單價中位・${monthLabel(state.month)}</span><div class="geo-legend-bar"><i style="background:${priceFill(0)}"></i><i style="background:${priceFill(.33)}"></i><i style="background:${priceFill(.66)}"></i><i style="background:${priceFill(1)}"></i></div><div class="geo-legend-ends"><b>${one(pmin)} 萬</b><b>${one(pmax)} 萬</b></div><p class="geo-legend-note">顏色越深＝單價越高・放大看生活圈與每棟建案</p>`;
+}
+function mapBoundsOf(geom) {
+  let a = 180, b = 90, c = -180, d = -90;
+  const walk = x => { if (typeof x[0] === 'number') { a = Math.min(a, x[0]); c = Math.max(c, x[0]); b = Math.min(b, x[1]); d = Math.max(d, x[1]); } else x.forEach(walk); };
+  walk(geom.coordinates); return [[a, b], [c, d]];
+}
+function mapClickDistrict(name) {
+  if (MAP.getZoom() > 12.3) return;
+  state.mapSel = name; state.sqSel = '';
+  const f = DISTRICTS_GJ.features.find(x => x.properties.name === name);
+  if (f) MAP.fitBounds(mapBoundsOf(f.geometry), { padding: 50, duration: 700, maxZoom: 13.2 });
+  const p = $('#mmPanel'); if (p) { p.innerHTML = mainPanel(); bindMmEnter(); }
+}
+function mapClickBuilding(pid) {
+  state.sqSel = pid;
+  const p = $('#mmPanel'); if (p) { p.innerHTML = mmBuildingCard(pid, PROJECT_CACHE[pid]); bindMmEnter(); }
+  if (!PROJECT_CACHE[pid]) fetch(asset(`data/projects/${pid}.json`), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
+    if (!d) return; PROJECT_CACHE[pid] = d; if (state.sqSel === pid) { const pp = $('#mmPanel'); if (pp) { pp.innerHTML = mmBuildingCard(pid, d); bindMmEnter(); } }
+  }).catch(() => {});
+}
+function mapBindInteractions() {
+  MAP.on('click', 'building-circle', e => { if (e.features[0]) mapClickBuilding(e.features[0].properties.pid); });
+  MAP.on('click', 'district-fill', e => { if (e.features[0]) mapClickDistrict(e.features[0].properties.name); });
+  for (const ly of ['building-circle', 'district-fill']) {
+    MAP.on('mouseenter', ly, () => MAP.getCanvas().style.cursor = 'pointer');
+    MAP.on('mouseleave', ly, () => MAP.getCanvas().style.cursor = '');
+  }
+}
+
 function districtMapCircles(city) {
   const lookup = Object.fromEntries((city.district_ranking || []).map(item => [item.district,item]));
   const maxCount = Math.max(...Object.values(lookup).map(item => item.sample_count), 1);
@@ -798,7 +890,6 @@ function renderCity() {
   const incompleteText = statusSentence();
   const s = summaryFor(null);
   $('#cityView').innerHTML = `
-    ${mainMap()}
     <section class="section" aria-labelledby="cityTitle">
       <div class="section-heading-row"><div><p class="section-kicker">Market Snapshot / ${state.month}</p><h2 id="cityTitle">桃園市成交快照</h2></div><p class="section-deck">${incompleteText}。單價採去車位後的中位數，避免少數極端交易扭曲市場中心。</p></div>
       <div class="kpi-grid">
@@ -1180,7 +1271,6 @@ function bindRenderedEvents() {
     element.addEventListener('focus', () => syncDistrictHover(element.dataset.district, true));
     element.addEventListener('blur', () => syncDistrictHover(element.dataset.district, false));
   });
-  setupMainMap();
   $('#backToCity')?.addEventListener('click', () => navigate({district:''}));
   $('#crumbCity')?.addEventListener('click', e => { e.preventDefault(); navigate({district:''}); });
   $$('.linked-project').forEach(el => el.addEventListener('click', () => { location.href = '/project/' + el.dataset.pid + '/'; }));
@@ -1277,6 +1367,17 @@ function render() {
   if (projectMode) renderProject();
   else if (districtMode) renderDistrict();
   else renderCity();
+  const cityMode = !projectMode && !districtMode;
+  const host = $('#mapHost');
+  if (host) {
+    host.hidden = !cityMode;
+    if (cityMode) {
+      ensureMapHost();
+      if (MAP) requestAnimationFrame(() => MAP.resize());
+      updateDistrictColors();
+      const p = $('#mmPanel'); if (p) { p.innerHTML = mainPanel(); bindMmEnter(); }
+    }
+  }
   $$('th:not([scope])').forEach(th => th.setAttribute('scope', th.closest('thead') ? 'col' : 'row'));
   $$('.rank-switch button, .range-switch button').forEach(b => b.setAttribute('aria-pressed', String(b.classList.contains('is-active'))));
   bindRenderedEvents();

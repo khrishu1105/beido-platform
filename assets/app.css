@@ -937,3 +937,8 @@ body[data-view="district"] .content, body[data-view="project"] .content { paddin
 .mm.zoom-far .mm-zlabel.feat { opacity: .95; }
 .mm.zoom-mid .mm-zlabel { opacity: .95; }
 .mm.zoom-near .mm-zlabel { opacity: .9; }
+/* MapLibre 主地圖容器 */
+.mlmap { width: 100%; height: min(680px, 82vh); }
+.mm-map-box { background: #c6d0d9; }
+.maplibregl-ctrl-group { border-radius: 8px !important; overflow: hidden; }
+@media (max-width: 880px) { .mlmap { height: min(540px, 64vh); } }

@@ -20,7 +20,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;600;700&display=swap"></noscript>
-  <link rel="stylesheet" href="assets/app.css?v=20261205d">
+  <link rel="stylesheet" href="assets/app.css?v=20261206">
+  <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -108,6 +110,7 @@
     <div id="error" class="error-screen" hidden><div><strong>資料暫時無法載入</strong><p id="errorMessage">請確認以本機伺服器開啟。</p><button type="button" id="retryButton">重新載入</button></div></div>
     <div id="app" hidden>
       <div class="content">
+        <div id="mapHost"></div>
         <div id="cityView"></div>
         <div id="districtView" hidden></div>
         <div id="projectView" hidden></div>
@@ -135,6 +138,6 @@
 
   <!--BOOT:BEGIN--><!--BOOT:END-->
   <script src="assets/summary.js" defer></script>
-  <script src="assets/app.js?v=20261205d" defer></script>
+  <script src="assets/app.js?v=20261206" defer></script>
 </body>
 </html>
