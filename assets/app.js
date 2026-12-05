@@ -28,12 +28,12 @@ const DTABS = [
   {k:'projects', t:'預售建案'}, {k:'people', t:'人口與所得'}
 ];
 
-let DATA = null, PROJECTS = null, POPULATION = null, GEO = null;
+let DATA = null, PROJECTS = null, POPULATION = null, GEO = null, GEO_PROJ = null;
 const PROJECT_CACHE = {};
 let REDIRECT = {};
 const SNAP = {};
 const PRESALE = {};
-const state = { market: 'presale', month: '', district: '', project: null, range: 24, rankBy: 'price', cityTab: 'rank', projectView: '', projectChip: 'all', projectRows: 50, metric: 'unit', dtab: 'overview', projSort: 'count', presaleRows: 30, mapSel: '' };
+const state = { market: 'presale', month: '', district: '', project: null, range: 24, rankBy: 'price', cityTab: 'rank', projectView: '', projectChip: 'all', projectRows: 50, metric: 'unit', dtab: 'overview', projSort: 'count', presaleRows: 30, mapSel: '', shangquan: 'qingpu', sqSel: '' };
 
 const fmt = new Intl.NumberFormat('zh-TW');
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -431,6 +431,92 @@ function bindMapExplorer() {
   setupMapZoom();
 }
 
+// ── 商圈地圖（B 風格：道路線＋建案點，點建案看行情）──
+const SHANGQUAN = { qingpu: { name: '青埔', bbox: { minx: 268400, miny: 2764000, maxx: 274400, maxy: 2770000 } } };
+let SQ_GEO = null, SQ_LOADING = null, SQ_TRIED = {}, sqPidMeta = null;
+
+// 商圈點色階：淺底專用（中藍→深夜藍，低價也看得見）
+function sqPinFill(t) {
+  if (t == null) return '#9aa6b2';
+  const a = [120, 174, 208], b = [12, 30, 56];
+  const c = a.map((v, i) => Math.round(v + (b[i] - v) * Math.max(0, Math.min(1, t))));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+function sqBuildMeta() {
+  if (sqPidMeta || !PROJECTS) return sqPidMeta;
+  sqPidMeta = {};
+  for (const arr of Object.values(PROJECTS.districts || {})) for (const p of arr) sqPidMeta[p.pid] = p;
+  return sqPidMeta;
+}
+function sqBuildings(id) {
+  if (!GEO_PROJ) return [];
+  const b = SHANGQUAN[id].bbox;   // 用緊框聚焦商圈核心（OSM 框會延伸太廣）
+  return Object.entries(GEO_PROJ).filter(([, v]) => v.x >= b.minx && v.x <= b.maxx && v.y >= b.miny && v.y <= b.maxy)
+    .map(([pid, v]) => ({ pid, ...v }));
+}
+function ensureShangquanData() {
+  const id = state.shangquan || 'qingpu';
+  if (PROJECTS && SQ_TRIED[id]) return;
+  if (SQ_LOADING) return;
+  SQ_LOADING = Promise.all([
+    ensureProjectsIndex(),
+    fetch(asset(`data/geo/shangquan_${id}.json`), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)
+  ]).then(([, sq]) => { if (sq) SQ_GEO = sq; SQ_TRIED[id] = true; SQ_LOADING = null; sqPidMeta = null; render(); });
+}
+
+function shangquanMap() {
+  const id = state.shangquan || 'qingpu';
+  if (!GEO_PROJ || !PROJECTS || !SQ_TRIED[id]) { ensureShangquanData(); return '<div class="empty-state">商圈地圖載入中…</div>'; }
+  const meta = sqBuildMeta() || {};
+  const b = SHANGQUAN[id].bbox;
+  const W = b.maxx - b.minx, H = b.maxy - b.miny;
+  const px = x => +(x - b.minx).toFixed(1), py = y => +(b.maxy - y).toFixed(1);
+  const builds = sqBuildings(id);
+  const prices = builds.map(x => (meta[x.pid] || {}).med).filter(v => v > 0).sort((a, b) => a - b);
+  const q = f => prices.length ? prices[Math.min(prices.length - 1, Math.floor(prices.length * f))] : 0;
+  const pmin = q(0.10), pmax = q(0.85) || 1;   // 穩健範圍，離群值夾到兩端
+  const norm = v => (v > 0) ? (pmax > pmin ? Math.max(0, Math.min(1, (v - pmin) / (pmax - pmin))) : 0.5) : null;
+  let roads = '', poi = '';
+  if (SQ_GEO && SQ_GEO.id === id) {
+    roads = (SQ_GEO.roads || []).map(r => `<polyline class="sq-road cls-${r.cls}" points="${r.pts.map(p => px(p[0]) + ',' + py(p[1])).join(' ')}"/>`).join('')
+      + (SQ_GEO.rail || []).map(r => `<polyline class="sq-rail" points="${r.pts.map(p => px(p[0]) + ',' + py(p[1])).join(' ')}"/>`).join('');
+    poi = (SQ_GEO.poi || []).map(p => `<g class="sq-poi type-${p.type}"><circle cx="${px(p.x)}" cy="${py(p.y)}" r="3.5"/><text x="${px(p.x) + 6}" y="${py(p.y) + 4}">${esc(p.name || '')}</text></g>`).join('');
+  }
+  const pins = builds.map(bd => {
+    const m = meta[bd.pid] || {}; const cnt = (m.ps || 0) + (m.rs || 0);
+    const r = (6 + Math.min(12, Math.sqrt(cnt) / 2.2)).toFixed(1);
+    const sel = bd.pid === state.sqSel ? ' is-sel' : '';
+    return `<circle class="sq-pin${sel}" data-sq="${bd.pid}" cx="${px(bd.x)}" cy="${py(bd.y)}" r="${r}" fill="${sqPinFill(norm(m.med))}"><title>${esc(bd.name)}${m.med ? ' ' + one(m.med) + '萬' : ''}</title></circle>`;
+  }).join('');
+  const legend = prices.length ? `<div class="sq-legend"><span>單價</span><i style="background:${sqPinFill(0)}"></i><i style="background:${sqPinFill(.5)}"></i><i style="background:${sqPinFill(1)}"></i><span>${one(pmin)}→${one(pmax)}萬</span></div>` : '';
+  return `<div class="sq-wrap">
+    <div class="sq-map-box"><svg class="sq-map" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${SHANGQUAN[id].name}商圈建案地圖"><g class="sq-roads">${roads}</g><g class="sq-poi-layer">${poi}</g><g class="sq-pins">${pins}</g></svg>${roads ? '' : '<p class="sq-nomap">道路底圖準備中，先顯示建案點位</p>'}${legend}</div>
+    <aside class="sq-panel" id="sqPanel">${sqPanel()}</aside>
+  </div>`;
+}
+function sqPanel() {
+  const id = state.shangquan || 'qingpu'; const meta = sqBuildMeta() || {}; const pid = state.sqSel;
+  if (!pid || !meta[pid]) {
+    return `<div class="me-pan-inner sq-empty"><p class="me-hint">◀ 點地圖上任一建案</p><p class="me-eyebrow">${SHANGQUAN[id].name}商圈</p><div class="me-big">${sqBuildings(id).length}<small>個建案</small></div><p class="me-sub">點越深＝單價越高・點大小＝成交量</p><p class="me-note">點一棟看成交行情與生命週期。道路與生活機能底圖整合中。</p></div>`;
+  }
+  const m = meta[pid];
+  return `<div class="me-pan-inner"><div class="me-head"><div><p class="me-eyebrow">${m.district || ''}・建案</p><h3 class="me-title">${esc(m.name)}</h3></div></div>
+    <div class="me-big">${one(m.med)}<small>萬／坪</small></div>
+    <div class="me-stat-row"><div><b>${n(m.ps)}</b><small>預售筆數</small></div><div><b>${n(m.rs)}</b><small>中古筆數</small></div></div>
+    <p class="me-note">最近登錄 ${m.last || '—'}</p>
+    <button type="button" class="me-enter wide" data-sq-enter="${pid}">看 ${esc(m.name)} 完整實登與生命週期 →</button></div>`;
+}
+function selectSqPin(pid) {
+  state.sqSel = (state.sqSel === pid) ? '' : pid;
+  const p = $('#sqPanel'); if (p) p.innerHTML = sqPanel();
+  $$('.sq-pin').forEach(c => c.classList.toggle('is-sel', c.dataset.sq === state.sqSel));
+  $$('[data-sq-enter]').forEach(b => b.addEventListener('click', () => { location.href = '/project/' + b.dataset.sqEnter + '/'; }));
+}
+function bindShangquan() {
+  $$('.sq-pin').forEach(c => c.addEventListener('click', () => selectSqPin(c.dataset.sq)));
+  $$('[data-sq-enter]').forEach(b => b.addEventListener('click', () => { location.href = '/project/' + b.dataset.sqEnter + '/'; }));
+}
+
 function districtMapCircles(city) {
   const lookup = Object.fromEntries((city.district_ranking || []).map(item => [item.district,item]));
   const maxCount = Math.max(...Object.values(lookup).map(item => item.sample_count), 1);
@@ -504,6 +590,7 @@ function cityTabMenu() {
     {k:'rank', n:'01', t:'房價排行', d:'各區單價高低與本月熱區'},
     {k:'grid', n:'02', t:'桃園13區房市', d:'逐區點入看價格、人口、建案'},
     {k:'map',  n:'03', t:'地圖看數據', d:'行政區界・顏色深淺看單價'},
+    {k:'shangquan', n:'06', t:'商圈地圖', d:'青埔・建案點可點看實登'},
     {k:'tx',   n:'04', t:'逐筆成交', d:'查詢最新完整實登'},
     {k:'people', n:'05', t:'人口×房價', d:'各區人口與房價年增交叉'}
   ];
@@ -515,6 +602,8 @@ function cityTabContent(city) {
     return `<div class="section-heading-row"><div><p class="section-kicker">Districts / 13</p><h2>桃園十三區，不是一個市場</h2></div><p class="section-deck">各區產品組成與熱度差異很大。點任一區，價格趨勢、分位、人口與成交明細會沿用目前市場與月份。</p></div>${districtGrid(city)}`;
   if (state.cityTab === 'map')
     return `<div class="section-heading-row"><div><p class="section-kicker">Map / 地圖看數據</p><h2>地圖上的房價深淺</h2></div><p class="section-deck">依行政區界著色，顏色越深代表單價中位越高；滑過會亮起淺藍，點下去看該區完整分析。</p></div><div class="district-layout single map">${districtMap(city)}</div>`;
+  if (state.cityTab === 'shangquan')
+    return `<div class="section-heading-row"><div><p class="section-kicker">Shangquan / 商圈地圖</p><h2>青埔商圈・每一棟建案</h2></div><p class="section-deck">高鐵特區逐棟建案地圖，點越深＝單價越高、點越大＝成交越多。點任一棟看成交行情，再進完整生命週期。</p></div><div class="district-layout sq">${shangquanMap()}</div>`;
   if (state.cityTab === 'tx')
     return `<div class="section-heading-row"><div><p class="section-kicker">Transactions / 逐筆成交</p><h2>全市最新逐筆成交</h2></div><p class="section-deck">彙整各區最新登錄，切換月份後停在你選定的觀察點。</p></div>${cityTransactions()}`;
   if (state.cityTab === 'people')
@@ -863,6 +952,7 @@ function bindRenderedEvents() {
     element.addEventListener('blur', () => syncDistrictHover(element.dataset.district, false));
   });
   bindMapExplorer();
+  bindShangquan();
   $('#backToCity')?.addEventListener('click', () => navigate({district:''}));
   $('#crumbCity')?.addEventListener('click', e => { e.preventDefault(); navigate({district:''}); });
   $$('.linked-project').forEach(el => el.addEventListener('click', () => { location.href = '/project/' + el.dataset.pid + '/'; }));
@@ -1005,7 +1095,7 @@ function readUrlState() {
   state.project = project ? (REDIRECT[project] || project) : null;   // 舊流水PID → 新穩定ID 轉址
   const pv = params.get('pv'); state.projectView = ['presale','completed'].includes(pv) ? pv : '';
   const tab = params.get('tab');
-  state.cityTab = ['rank','grid','map','tx','people'].includes(tab) ? tab : 'rank';
+  state.cityTab = ['rank','grid','map','shangquan','tx','people'].includes(tab) ? tab : 'rank';
   const dtab = params.get('dtab');
   state.dtab = DTABS.some(x => x.k === dtab) ? dtab : 'overview';
   const range = Number(params.get('range'));
@@ -1022,6 +1112,7 @@ async function loadData() {
     const side = async (rel, fallback) => { try { const r = await fetch(asset(rel), {cache:'no-store'}); return r.ok ? await r.json() : fallback; } catch (_) { return fallback; } };
     POPULATION = await side('data/population.json', DATA.population || null) || DATA.population || null;
     GEO = await side('data/geo/taoyuan_districts.json', null);
+    GEO_PROJ = await side('data/geo/projects_geo.json', null);
     readUrlState();
     if (state.project) await ensureRedirect();
     setupControls(); updateUrl(true); await ensureViewData(); render();

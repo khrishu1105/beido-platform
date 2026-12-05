@@ -8,3 +8,4 @@ __pycache__/
 _*.html
 data/report.md
 data/report.json
+_geo_src/
