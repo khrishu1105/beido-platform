@@ -862,3 +862,50 @@ body[data-view="district"] .content, body[data-view="project"] .content { paddin
 }
 .sq-legend { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 5px; background: rgba(255,255,255,.82); padding: 5px 9px; border-radius: 7px; font-size: 11px; color: #46515c; }
 .sq-legend i { width: 15px; height: 10px; border-radius: 2px; display: inline-block; }
+
+/* ══════ 統一主地圖（全市著色→放大見社區）══════ */
+.mm-layout { display: grid; grid-template-columns: 1.55fr .8fr; background: var(--night); border: 1px solid var(--line-dark); border-top: 5px solid var(--gold); }
+.mm-map-box { position: relative; background: #c7d1da; overflow: hidden; border-right: 1px solid var(--line-dark); }
+.mm { display: block; width: 100%; height: min(680px, 82vh); cursor: grab; --pr: 40px; touch-action: auto; }
+.mm:active { cursor: grabbing; }
+/* 行政區著色層 */
+.mm-area { stroke: rgba(255,255,255,.55); stroke-width: 1.2; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill-opacity .35s ease, stroke .15s ease; }
+.mm-area:hover { stroke: #8ecae6; stroke-width: 2.2; }
+.mm-area.is-sel { stroke: var(--gold-light); stroke-width: 2.6; }
+.mm.zoom-mid .mm-districts { fill-opacity: .72; }
+.mm.zoom-near .mm-districts { fill-opacity: .32; }
+/* 淺藍光暈（區）*/
+.mm .geo-glow-path { fill: none; stroke: #8ecae6; stroke-width: 3px; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity .16s ease; }
+.mm .geo-glow-path.on { opacity: .95; }
+/* 道路／鐵路層：遠端隱藏，放大淡入；粗細固定 */
+.mm-road { fill: none; stroke: #ffffff; stroke-width: 1.3; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.mm-road.cls-motorway { stroke: #f0b429; stroke-width: 2.6; }
+.mm-road.cls-trunk { stroke: #f4c04f; stroke-width: 2.1; }
+.mm-road.cls-primary { stroke: #f6d784; stroke-width: 1.8; }
+.mm-road.cls-secondary { stroke-width: 1.3; }
+.mm-road.cls-tertiary, .mm-road.cls-residential, .mm-road.cls-unclassified, .mm-road.cls-living_street { stroke: #eef2f5; stroke-width: 1; }
+.mm-rail { fill: none; stroke: #8a94a0; stroke-width: 1.3; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.mm-roads, .mm-rail { opacity: 0; transition: opacity .4s ease; pointer-events: none; }
+.mm.zoom-mid .mm-roads, .mm.zoom-near .mm-roads { opacity: 1; }
+/* 建案點：遠端隱藏，放大淡入；半徑固定螢幕大小(--pr) */
+.mm-pin { r: var(--pr); stroke: #ffffff; stroke-width: 1; vector-effect: non-scaling-stroke; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .4s ease; }
+.mm.zoom-mid .mm-pin, .mm.zoom-near .mm-pin { opacity: 1; pointer-events: auto; }
+.mm-pin:hover { stroke: #0c1a2b; stroke-width: 2; }
+.mm-pin.is-sel { stroke: var(--gold); stroke-width: 2.6; }
+/* 行政區標籤：遠端顯示，放大淡出 */
+.mm-dlabel { font-family: var(--sans); font-weight: 600; font-size: 1150px; fill: #16324f; paint-order: stroke; stroke: rgba(255,255,255,.72); stroke-width: 280px; stroke-linejoin: round; transition: opacity .3s ease; }
+.mm-dlabel.on-dark { fill: #fffdf8; stroke: rgba(9,20,33,.42); }
+.mm-dprice { font-size: 780px; font-weight: 500; }
+.mm.zoom-mid .mm-dlabels { opacity: .45; } .mm.zoom-near .mm-dlabels { opacity: 0; }
+/* 控制鈕／圖例／右欄 */
+.mm-zoom-ctl { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
+.mm-zoom-ctl button { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line-dark); background: rgba(12,26,43,.85); color: #fff; font-size: 18px; cursor: pointer; transition: background .15s; }
+.mm-zoom-ctl button:hover { background: var(--gold); color: var(--night); border-color: var(--gold); }
+.mm-map-box .geo-legend { position: absolute; left: 12px; bottom: 12px; max-width: 280px; margin: 0; background: rgba(12,26,43,.82); padding: 9px 12px; border-radius: 8px; }
+.mm-panel { background: var(--night-soft); color: var(--white); padding: 26px clamp(18px,2.4vw,30px); display: flex; }
+.mm-panel .me-pan-inner { width: 100%; }
+@media (max-width: 880px) {
+  .mm-layout { grid-template-columns: 1fr; }
+  .mm-map-box { border-right: none; border-bottom: 1px solid var(--line-dark); }
+  .mm { height: min(540px, 64vh); }
+}

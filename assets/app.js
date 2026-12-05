@@ -517,6 +517,177 @@ function bindShangquan() {
   $$('[data-sq-enter]').forEach(b => b.addEventListener('click', () => { location.href = '/project/' + b.dataset.sqEnter + '/'; }));
 }
 
+// ══════ 統一主地圖：全市著色 → 放大見社區，單一連續縮放 ══════
+let MM_VIEW = null, MM_FULL = null, MM_ROADS = null, MM_DBBOX = null, MM_LOADING = null, MM_TRIED = false, MM_ANIM = null;
+function mmProj() { const b = GEO.base_twd97; return { ox: X => +(X - b.x).toFixed(1), oy: Y => +(b.y - Y).toFixed(1) }; }
+function mmDistrictBBox() {
+  if (MM_DBBOX) return MM_DBBOX;
+  MM_DBBOX = {};
+  for (const g of Object.values(GEO.districts)) {
+    const nums = (g.path.match(/-?\d+\.?\d*/g) || []).map(Number);
+    let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+    for (let i = 0; i < nums.length; i += 2) { a = Math.min(a, nums[i]); c = Math.max(c, nums[i]); b = Math.min(b, nums[i + 1]); d = Math.max(d, nums[i + 1]); }
+    MM_DBBOX[g.name] = { minx: a, miny: b, maxx: c, maxy: d };
+  }
+  return MM_DBBOX;
+}
+function ensureMainMap() {
+  if (MM_TRIED && PROJECTS) return;
+  if (MM_LOADING) return;
+  MM_LOADING = Promise.all([
+    ensureProjectsIndex(),
+    fetch(asset('data/geo/roads_taoyuan.json'), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(asset('data/geo/shangquan_qingpu.json'), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)
+  ]).then(([, cityR, qp]) => {
+    MM_ROADS = { roads: [], rail: [] };
+    for (const src of [cityR, qp]) if (src) { MM_ROADS.roads.push(...(src.roads || [])); MM_ROADS.rail.push(...(src.rail || [])); }
+    MM_TRIED = true; MM_LOADING = null; sqPidMeta = null; render();
+  });
+}
+
+function mainMap() {
+  if (!GEO || !GEO_PROJ) return '<div class="empty-state">地圖載入中…</div>';
+  if (!PROJECTS || !MM_TRIED) { ensureMainMap(); }
+  const { ox, oy } = mmProj();
+  if (!MM_FULL) { const [x, y, w, h] = GEO.viewBox.split(/\s+/).map(Number); MM_FULL = { x, y, w, h }; }
+  if (!MM_VIEW) MM_VIEW = { ...MM_FULL };
+  const city = getSnapshot().city;
+  const lookup = Object.fromEntries((city.district_ranking || []).map(i => [i.district, i]));
+  const dp = Object.values(lookup).map(i => i.median_unit_price).filter(v => v > 0);
+  const dmin = dp.length ? Math.min(...dp) : 0, dmax = dp.length ? Math.max(...dp) : 1;
+  const dnorm = v => (v > 0) ? (dmax > dmin ? (v - dmin) / (dmax - dmin) : 0.5) : null;
+  const districts = Object.values(GEO.districts).map(g => {
+    const it = lookup[g.name] || {}; const sel = g.name === state.mapSel ? ' is-sel' : '';
+    return `<path class="mm-area${sel}" data-mmd="${g.name}" d="${g.path}" fill="${priceFill(dnorm(it.median_unit_price))}"><title>${esc(g.name)}${it.median_unit_price ? ' ' + one(it.median_unit_price) + '萬' : ''}</title></path>`;
+  }).join('');
+  const glows = Object.values(GEO.districts).map(g => `<path class="geo-glow-path" data-glow="${g.name}" d="${g.path}"/>`).join('');
+  const dlabels = Object.values(GEO.districts).map(g => {
+    const it = lookup[g.name] || {}; const t = dnorm(it.median_unit_price); const cls = (t != null && t > 0.5) ? ' on-dark' : '';
+    return `<text class="mm-dlabel${cls}" x="${g.cx}" y="${g.cy}" text-anchor="middle">${g.name.replace('區', '')}${it.median_unit_price ? `<tspan class="mm-dprice" x="${g.cx}" dy="1.25em">${one(it.median_unit_price)}</tspan>` : ''}</text>`;
+  }).join('');
+  let roads = '';
+  if (MM_ROADS) roads = (MM_ROADS.roads || []).map(r => `<polyline class="mm-road cls-${r.cls}" points="${r.pts.map(p => ox(p[0]) + ',' + oy(p[1])).join(' ')}"/>`).join('')
+    + (MM_ROADS.rail || []).map(r => `<polyline class="mm-rail" points="${r.pts.map(p => ox(p[0]) + ',' + oy(p[1])).join(' ')}"/>`).join('');
+  const meta = sqBuildMeta() || {};
+  const bv = Object.entries(GEO_PROJ);
+  const bp = bv.map(([pid]) => (meta[pid] || {}).med).filter(v => v > 0).sort((a, b) => a - b);
+  const bq = f => bp.length ? bp[Math.min(bp.length - 1, Math.floor(bp.length * f))] : 0;
+  const bmin = bq(0.1), bmax = bq(0.9) || 1;
+  const bnorm = v => (v > 0) ? (bmax > bmin ? Math.max(0, Math.min(1, (v - bmin) / (bmax - bmin))) : 0.5) : null;
+  const pins = bv.map(([pid, v]) => {
+    const m = meta[pid] || {}; const sel = pid === state.sqSel ? ' is-sel' : '';
+    return `<circle class="mm-pin${sel}" data-sq="${pid}" cx="${ox(v.x)}" cy="${oy(v.y)}" fill="${sqPinFill(bnorm(m.med))}"><title>${esc(v.name)}${m.med ? ' ' + one(m.med) + '萬' : ''}</title></circle>`;
+  }).join('');
+  const vb = `${MM_VIEW.x} ${MM_VIEW.y} ${MM_VIEW.w} ${MM_VIEW.h}`;
+  return `<section class="section mainmap-section" aria-label="桃園房價主地圖">
+    <div class="section-heading-row"><div><p class="section-kicker">Map / 桃園房價地圖</p><h2>看懂桃園房價</h2></div><p class="section-deck">顏色越深＝單價中位越高。滾輪放大、拖曳移動；放大後會浮現每一棟建案，點建案看成交行情。</p></div>
+    <div class="mm-layout">
+      <div class="mm-map-box"><svg class="mm" viewBox="${vb}" preserveAspectRatio="xMidYMid meet">
+        <g class="mm-districts">${districts}</g>
+        <g class="mm-glow" aria-hidden="true">${glows}</g>
+        <g class="mm-roads" aria-hidden="true">${roads}</g>
+        <g class="mm-pins">${pins}</g>
+        <g class="mm-dlabels" aria-hidden="true">${dlabels}</g>
+      </svg>
+      <div class="mm-zoom-ctl"><button type="button" data-mz="in" aria-label="放大">＋</button><button type="button" data-mz="out" aria-label="縮小">－</button><button type="button" data-mz="reset" aria-label="回全市">⟲</button></div>
+      ${geoLegend(dmin, dmax)}</div>
+      <aside class="mm-panel" id="mmPanel">${mainPanel()}</aside>
+    </div>
+  </section>`;
+}
+function mainPanel() {
+  const meta = sqBuildMeta() || {};
+  if (state.sqSel && meta[state.sqSel]) return sqPanel();
+  return mapPanel(getSnapshot().city);
+}
+
+function mmApply(svg) {
+  svg.setAttribute('viewBox', `${MM_VIEW.x} ${MM_VIEW.y} ${MM_VIEW.w} ${MM_VIEW.h}`);
+  const scale = MM_FULL.w / MM_VIEW.w;
+  svg.classList.toggle('zoom-far', scale < 3);
+  svg.classList.toggle('zoom-mid', scale >= 3 && scale < 9);
+  svg.classList.toggle('zoom-near', scale >= 9);
+  const r = svg.getBoundingClientRect();
+  const pxPerU = r.width / MM_VIEW.w;
+  svg.style.setProperty('--pr', (5.5 / (pxPerU || 1)) + 'px');
+  svg.style.touchAction = scale > 1.05 ? 'none' : 'auto';
+}
+function mmClamp() {
+  MM_VIEW.w = Math.min(MM_FULL.w, Math.max(MM_FULL.w / 60, MM_VIEW.w));
+  MM_VIEW.h = MM_VIEW.w * (MM_FULL.h / MM_FULL.w);
+  MM_VIEW.x = Math.max(MM_FULL.x - MM_VIEW.w * .15, Math.min(MM_VIEW.x, MM_FULL.x + MM_FULL.w - MM_VIEW.w * .85));
+  MM_VIEW.y = Math.max(MM_FULL.y - MM_VIEW.h * .15, Math.min(MM_VIEW.y, MM_FULL.y + MM_FULL.h - MM_VIEW.h * .85));
+}
+function mmAnimate(target) {
+  const svg = $('.mm'); if (!svg) return;
+  if (MM_ANIM) cancelAnimationFrame(MM_ANIM);
+  const from = { ...MM_VIEW }, t0 = performance.now(), dur = 520;
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  const step = now => {
+    const k = Math.min(1, (now - t0) / dur), e = ease(k);
+    MM_VIEW = { x: from.x + (target.x - from.x) * e, y: from.y + (target.y - from.y) * e, w: from.w + (target.w - from.w) * e, h: from.h + (target.h - from.h) * e };
+    mmApply(svg);
+    if (k < 1) MM_ANIM = requestAnimationFrame(step); else MM_ANIM = null;
+  };
+  MM_ANIM = requestAnimationFrame(step);
+}
+function mmZoomToDistrict(name) {
+  const bb = mmDistrictBBox()[name]; if (!bb) return;
+  const pad = 0.12, bw = (bb.maxx - bb.minx), bh = (bb.maxy - bb.miny);
+  let w = Math.max(bw, bh * (MM_FULL.w / MM_FULL.h)) * (1 + pad * 2);
+  let h = w * (MM_FULL.h / MM_FULL.w);
+  if (h < bh * (1 + pad * 2)) { h = bh * (1 + pad * 2); w = h * (MM_FULL.w / MM_FULL.h); }
+  mmAnimate({ x: (bb.minx + bb.maxx) / 2 - w / 2, y: (bb.miny + bb.maxy) / 2 - h / 2, w, h });
+}
+function mmSelectDistrict(name) {
+  state.mapSel = name; state.sqSel = '';
+  const p = $('#mmPanel'); if (p) p.innerHTML = mainPanel();
+  $$('.mm-area').forEach(a => a.classList.toggle('is-sel', a.dataset.mmd === name));
+  bindMmEnter();
+  mmZoomToDistrict(name);
+}
+function mmSelectPin(pid) {
+  state.sqSel = (state.sqSel === pid) ? '' : pid;
+  const p = $('#mmPanel'); if (p) p.innerHTML = mainPanel();
+  $$('.mm-pin').forEach(c => c.classList.toggle('is-sel', c.dataset.sq === state.sqSel));
+  bindMmEnter();
+}
+function bindMmEnter() {
+  $$('#mmPanel [data-me-enter]').forEach(b => b.addEventListener('click', () => navigate({ district: b.dataset.meEnter })));
+  $$('#mmPanel [data-sq-enter]').forEach(b => b.addEventListener('click', () => { location.href = '/project/' + b.dataset.sqEnter + '/'; }));
+}
+function setupMainMap() {
+  const svg = $('.mm'); if (!svg) return;
+  mmApply(svg);
+  svg.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = svg.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+    const px = MM_VIEW.x + fx * MM_VIEW.w, py = MM_VIEW.y + fy * MM_VIEW.h, f = e.deltaY < 0 ? 0.82 : 1 / 0.82;
+    MM_VIEW.w *= f; mmClamp(); MM_VIEW.x = px - fx * MM_VIEW.w; MM_VIEW.y = py - fy * MM_VIEW.h; mmClamp(); mmApply(svg);
+  }, { passive: false });
+  let drag = false, lx = 0, ly = 0, moved = false;
+  svg.addEventListener('pointerdown', e => { drag = true; moved = false; lx = e.clientX; ly = e.clientY; svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (Math.abs(e.clientX - lx) + Math.abs(e.clientY - ly) > 3) moved = true;
+    const r = svg.getBoundingClientRect();
+    MM_VIEW.x -= (e.clientX - lx) / r.width * MM_VIEW.w; MM_VIEW.y -= (e.clientY - ly) / r.height * MM_VIEW.h;
+    lx = e.clientX; ly = e.clientY; mmClamp(); svg.setAttribute('viewBox', `${MM_VIEW.x} ${MM_VIEW.y} ${MM_VIEW.w} ${MM_VIEW.h}`);
+  });
+  const end = () => { drag = false; setTimeout(() => { svg._moved = moved; moved = false; }, 0); };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  $$('.mm-area').forEach(a => {
+    a.addEventListener('click', () => { if (svg._moved) return; mmSelectDistrict(a.dataset.mmd); });
+    a.addEventListener('mouseenter', () => syncDistrictHover(a.dataset.mmd, true));
+    a.addEventListener('mouseleave', () => syncDistrictHover(a.dataset.mmd, false));
+  });
+  $$('.mm-pin').forEach(c => c.addEventListener('click', () => { if (svg._moved) return; mmSelectPin(c.dataset.sq); }));
+  $$('.mm-zoom-ctl [data-mz]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.mz === 'reset') { state.mapSel = ''; state.sqSel = ''; const p = $('#mmPanel'); if (p) p.innerHTML = mainPanel(); mmAnimate({ ...MM_FULL }); }
+    else { const cx = MM_VIEW.x + MM_VIEW.w / 2, cy = MM_VIEW.y + MM_VIEW.h / 2, f = b.dataset.mz === 'in' ? 0.6 : 1 / 0.6; let w = MM_VIEW.w * f; const sv = { ...MM_VIEW, w }; MM_VIEW = sv; mmClamp(); MM_VIEW.x = cx - MM_VIEW.w / 2; MM_VIEW.y = cy - MM_VIEW.h / 2; mmClamp(); mmAnimate({ ...MM_VIEW }); } }));
+  bindMmEnter();
+}
+
 function districtMapCircles(city) {
   const lookup = Object.fromEntries((city.district_ranking || []).map(item => [item.district,item]));
   const maxCount = Math.max(...Object.values(lookup).map(item => item.sample_count), 1);
@@ -567,7 +738,7 @@ function renderCity() {
   const incompleteText = statusSentence();
   const s = summaryFor(null);
   $('#cityView').innerHTML = `
-    ${mapExplorer(city)}
+    ${mainMap()}
     <section class="section" aria-labelledby="cityTitle">
       <div class="section-heading-row"><div><p class="section-kicker">Market Snapshot / ${state.month}</p><h2 id="cityTitle">桃園市成交快照</h2></div><p class="section-deck">${incompleteText}。單價採去車位後的中位數，避免少數極端交易扭曲市場中心。</p></div>
       <div class="kpi-grid">
@@ -589,10 +760,8 @@ function cityTabMenu() {
   const tabs = [
     {k:'rank', n:'01', t:'房價排行', d:'各區單價高低與本月熱區'},
     {k:'grid', n:'02', t:'桃園13區房市', d:'逐區點入看價格、人口、建案'},
-    {k:'map',  n:'03', t:'地圖看數據', d:'行政區界・顏色深淺看單價'},
-    {k:'shangquan', n:'06', t:'商圈地圖', d:'青埔・建案點可點看實登'},
-    {k:'tx',   n:'04', t:'逐筆成交', d:'查詢最新完整實登'},
-    {k:'people', n:'05', t:'人口×房價', d:'各區人口與房價年增交叉'}
+    {k:'tx',   n:'03', t:'逐筆成交', d:'查詢最新完整實登'},
+    {k:'people', n:'04', t:'人口×房價', d:'各區人口與房價年增交叉'}
   ];
   return tabs.map(x => `<button type="button" class="city-tab ${state.cityTab===x.k?'is-active':''}" data-citytab="${x.k}" aria-pressed="${state.cityTab===x.k}"><span class="ct-no" aria-hidden="true">${x.n}</span><span class="ct-body"><b>${x.t}</b><small>${x.d}</small></span></button>`).join('');
 }
@@ -951,8 +1120,7 @@ function bindRenderedEvents() {
     element.addEventListener('focus', () => syncDistrictHover(element.dataset.district, true));
     element.addEventListener('blur', () => syncDistrictHover(element.dataset.district, false));
   });
-  bindMapExplorer();
-  bindShangquan();
+  setupMainMap();
   $('#backToCity')?.addEventListener('click', () => navigate({district:''}));
   $('#crumbCity')?.addEventListener('click', e => { e.preventDefault(); navigate({district:''}); });
   $$('.linked-project').forEach(el => el.addEventListener('click', () => { location.href = '/project/' + el.dataset.pid + '/'; }));
