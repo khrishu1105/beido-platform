@@ -909,3 +909,22 @@ body[data-view="district"] .content, body[data-view="project"] .content { paddin
   .mm-map-box { border-right: none; border-bottom: 1px solid var(--line-dark); }
   .mm { height: min(540px, 64vh); }
 }
+/* 效能：全市層級不繪製道路/建案點（只畫13區，超快）*/
+.mm.zoom-far .mm-roads, .mm.zoom-far .mm-pins { display: none; }
+.mm-map-box { contain: paint; }
+/* 路名（近端才顯示）*/
+.mm-rlabels { opacity: 0; transition: opacity .3s ease; pointer-events: none; }
+.mm.zoom-near .mm-rlabels { opacity: 1; }
+.mm-rlabel { font-family: var(--sans); font-size: 85px; fill: #37434d; paint-order: stroke; stroke: #c7d1da; stroke-width: 26px; stroke-linejoin: round; text-anchor: middle; }
+/* 建案卡詳情 */
+.mm-card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; border-top: 1px solid var(--line-dark); padding-top: 12px; margin-top: 2px; }
+.mm-card-grid div { display: flex; flex-direction: column; }
+.mm-card-grid small { font-size: 11px; color: rgba(255,255,255,.55); }
+.mm-card-grid b { font-family: var(--serif); font-size: 18px; color: var(--gold-light); }
+.mm-card-rec { font-size: 12px; color: rgba(255,255,255,.7); margin: 4px 0 0; line-height: 1.5; }
+/* 水系／公園（近端顯示）*/
+.mm-water { pointer-events: none; }
+.mm.zoom-far .mm-water { display: none; }
+.mm-river { fill: none; stroke: #7fa8c9; stroke-width: 1.2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.mm-waterbody { fill: #aecde4; stroke: #7fa8c9; stroke-width: .6; vector-effect: non-scaling-stroke; }
+.mm-park { fill: #b7d2ad; opacity: .55; stroke: none; }

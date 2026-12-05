@@ -518,7 +518,7 @@ function bindShangquan() {
 }
 
 // ══════ 統一主地圖：全市著色 → 放大見社區，單一連續縮放 ══════
-let MM_VIEW = null, MM_FULL = null, MM_ROADS = null, MM_DBBOX = null, MM_LOADING = null, MM_TRIED = false, MM_ANIM = null;
+let MM_VIEW = null, MM_FULL = null, MM_ROADS = null, MM_WATER = null, MM_DBBOX = null, MM_LOADING = null, MM_TRIED = false, MM_ANIM = null;
 function mmProj() { const b = GEO.base_twd97; return { ox: X => +(X - b.x).toFixed(1), oy: Y => +(b.y - Y).toFixed(1) }; }
 function mmDistrictBBox() {
   if (MM_DBBOX) return MM_DBBOX;
@@ -534,13 +534,13 @@ function mmDistrictBBox() {
 function ensureMainMap() {
   if (MM_TRIED && PROJECTS) return;
   if (MM_LOADING) return;
+  const g = rel => fetch(asset(rel), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
   MM_LOADING = Promise.all([
-    ensureProjectsIndex(),
-    fetch(asset('data/geo/roads_taoyuan.json'), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch(asset('data/geo/shangquan_qingpu.json'), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)
-  ]).then(([, cityR, qp]) => {
+    ensureProjectsIndex(), g('data/geo/roads_taoyuan.json'), g('data/geo/shangquan_qingpu.json'), g('data/geo/water_taoyuan.json')
+  ]).then(([, cityR, qp, water]) => {
     MM_ROADS = { roads: [], rail: [] };
     for (const src of [cityR, qp]) if (src) { MM_ROADS.roads.push(...(src.roads || [])); MM_ROADS.rail.push(...(src.rail || [])); }
+    MM_WATER = water;
     MM_TRIED = true; MM_LOADING = null; sqPidMeta = null; render();
   });
 }
@@ -563,11 +563,26 @@ function mainMap() {
   const glows = Object.values(GEO.districts).map(g => `<path class="geo-glow-path" data-glow="${g.name}" d="${g.path}"/>`).join('');
   const dlabels = Object.values(GEO.districts).map(g => {
     const it = lookup[g.name] || {}; const t = dnorm(it.median_unit_price); const cls = (t != null && t > 0.5) ? ' on-dark' : '';
-    return `<text class="mm-dlabel${cls}" x="${g.cx}" y="${g.cy}" text-anchor="middle">${g.name.replace('區', '')}${it.median_unit_price ? `<tspan class="mm-dprice" x="${g.cx}" dy="1.25em">${one(it.median_unit_price)}</tspan>` : ''}</text>`;
+    return `<text class="mm-dlabel${cls}" x="${g.cx}" y="${g.cy}" text-anchor="middle">${g.name.replace('區', '')}${it.median_unit_price ? `<tspan class="mm-dprice" x="${g.cx}" dy="1.25em">${one(it.median_unit_price)} 萬/坪</tspan>` : ''}</text>`;
   }).join('');
-  let roads = '';
-  if (MM_ROADS) roads = (MM_ROADS.roads || []).map(r => `<polyline class="mm-road cls-${r.cls}" points="${r.pts.map(p => ox(p[0]) + ',' + oy(p[1])).join(' ')}"/>`).join('')
-    + (MM_ROADS.rail || []).map(r => `<polyline class="mm-rail" points="${r.pts.map(p => ox(p[0]) + ',' + oy(p[1])).join(' ')}"/>`).join('');
+  let roads = '', roadLabels = '';
+  if (MM_ROADS) {
+    roads = (MM_ROADS.roads || []).map(r => `<polyline class="mm-road cls-${r.cls}" points="${r.pts.map(p => ox(p[0]) + ',' + oy(p[1])).join(' ')}"/>`).join('')
+      + (MM_ROADS.rail || []).map(r => `<polyline class="mm-rail" points="${r.pts.map(p => ox(p[0]) + ',' + oy(p[1])).join(' ')}"/>`).join('');
+    const seen = new Set();
+    roadLabels = (MM_ROADS.roads || []).filter(r => r.name && ['motorway', 'trunk', 'primary'].includes(r.cls)).map(r => {
+      if (seen.has(r.name)) return ''; seen.add(r.name);
+      const mid = r.pts[Math.floor(r.pts.length / 2)];
+      return `<text class="mm-rlabel" x="${ox(mid[0])}" y="${oy(mid[1])}">${esc(r.name)}</text>`;
+    }).join('');
+  }
+  let water = '';
+  if (MM_WATER) {
+    const polyPts = poly => poly.map(p => ox(p[0]) + ',' + oy(p[1])).join(' ');
+    water = (MM_WATER.parks || []).map(p => `<polygon class="mm-park" points="${polyPts(p.poly)}"/>`).join('')
+      + (MM_WATER.water || []).map(p => `<polygon class="mm-waterbody" points="${polyPts(p.poly)}"/>`).join('')
+      + (MM_WATER.waterways || []).filter(r => r.name).map(r => `<polyline class="mm-river" points="${r.pts.map(p => ox(p[0]) + ',' + oy(p[1])).join(' ')}"><title>${esc(r.name)}</title></polyline>`).join('');
+  }
   const meta = sqBuildMeta() || {};
   const bv = Object.entries(GEO_PROJ);
   const bp = bv.map(([pid]) => (meta[pid] || {}).med).filter(v => v > 0).sort((a, b) => a - b);
@@ -585,8 +600,10 @@ function mainMap() {
       <div class="mm-map-box"><svg class="mm" viewBox="${vb}" preserveAspectRatio="xMidYMid meet">
         <g class="mm-districts">${districts}</g>
         <g class="mm-glow" aria-hidden="true">${glows}</g>
+        <g class="mm-water" aria-hidden="true">${water}</g>
         <g class="mm-roads" aria-hidden="true">${roads}</g>
         <g class="mm-pins">${pins}</g>
+        <g class="mm-rlabels" aria-hidden="true">${roadLabels}</g>
         <g class="mm-dlabels" aria-hidden="true">${dlabels}</g>
       </svg>
       <div class="mm-zoom-ctl"><button type="button" data-mz="in" aria-label="放大">＋</button><button type="button" data-mz="out" aria-label="縮小">－</button><button type="button" data-mz="reset" aria-label="回全市">⟲</button></div>
@@ -597,8 +614,29 @@ function mainMap() {
 }
 function mainPanel() {
   const meta = sqBuildMeta() || {};
-  if (state.sqSel && meta[state.sqSel]) return sqPanel();
+  if (state.sqSel && meta[state.sqSel]) return mmBuildingCard(state.sqSel, PROJECT_CACHE[state.sqSel]);
   return mapPanel(getSnapshot().city);
+}
+function mmBuildingCard(pid, detail) {
+  const m = (sqBuildMeta() || {})[pid] || {}; const g = (GEO_PROJ || {})[pid] || {};
+  let extra = '';
+  if (detail) {
+    const s = detail.summary || {};
+    const rows = [
+      s.presale_med ? ['預售中位', one(s.presale_med) + ' 萬'] : null,
+      s.resale_med ? ['中古中位', one(s.resale_med) + ' 萬'] : null,
+      s.growth != null ? ['預售→轉售', (s.growth > 0 ? '+' : '') + s.growth + '%'] : null,
+      s.hand_n ? ['已交屋', n(s.hand_n) + ' 筆'] : null
+    ].filter(Boolean);
+    extra = `<div class="mm-card-grid">${rows.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
+    const rec = (detail.resale || []).concat(detail.presale || []).filter(r => r.date).sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
+    if (rec) extra += `<p class="mm-card-rec">最近成交 ${rec.date}${rec.addr ? '・' + esc(rec.addr) : ''}${rec.unit ? '・' + one(rec.unit) + ' 萬/坪' : ''}</p>`;
+  } else extra = '<p class="me-note muted">載入建案詳情…</p>';
+  return `<div class="me-pan-inner"><div class="me-head"><div><p class="me-eyebrow">${m.district || g.district || ''}・建案</p><h3 class="me-title">${esc(m.name || g.name || '')}</h3></div></div>
+    <div class="me-big">${one(m.med)}<small>萬／坪</small></div>
+    <div class="me-stat-row"><div><b>${n(m.ps)}</b><small>預售筆數</small></div><div><b>${n(m.rs)}</b><small>中古筆數</small></div></div>
+    ${extra}
+    <button type="button" class="me-enter wide" data-sq-enter="${pid}">看 ${esc(m.name || '')} 完整實登與生命週期 →</button></div>`;
 }
 
 function mmApply(svg) {
@@ -651,6 +689,12 @@ function mmSelectPin(pid) {
   const p = $('#mmPanel'); if (p) p.innerHTML = mainPanel();
   $$('.mm-pin').forEach(c => c.classList.toggle('is-sel', c.dataset.sq === state.sqSel));
   bindMmEnter();
+  if (state.sqSel && !PROJECT_CACHE[pid]) {
+    fetch(asset(`data/projects/${pid}.json`), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
+      if (!d) return; PROJECT_CACHE[pid] = d;
+      if (state.sqSel === pid) { const pp = $('#mmPanel'); if (pp) { pp.innerHTML = mmBuildingCard(pid, d); bindMmEnter(); } }
+    }).catch(() => {});
+  }
 }
 function bindMmEnter() {
   $$('#mmPanel [data-me-enter]').forEach(b => b.addEventListener('click', () => navigate({ district: b.dataset.meEnter })));
@@ -665,14 +709,14 @@ function setupMainMap() {
     const px = MM_VIEW.x + fx * MM_VIEW.w, py = MM_VIEW.y + fy * MM_VIEW.h, f = e.deltaY < 0 ? 0.82 : 1 / 0.82;
     MM_VIEW.w *= f; mmClamp(); MM_VIEW.x = px - fx * MM_VIEW.w; MM_VIEW.y = py - fy * MM_VIEW.h; mmClamp(); mmApply(svg);
   }, { passive: false });
-  let drag = false, lx = 0, ly = 0, moved = false;
-  svg.addEventListener('pointerdown', e => { drag = true; moved = false; lx = e.clientX; ly = e.clientY; svg.setPointerCapture(e.pointerId); });
+  let drag = false, lx = 0, ly = 0, moved = false, rect = null, raf = null;
+  const applyVB = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = null; svg.setAttribute('viewBox', `${MM_VIEW.x} ${MM_VIEW.y} ${MM_VIEW.w} ${MM_VIEW.h}`); }); };
+  svg.addEventListener('pointerdown', e => { drag = true; moved = false; lx = e.clientX; ly = e.clientY; rect = svg.getBoundingClientRect(); svg.setPointerCapture(e.pointerId); });
   svg.addEventListener('pointermove', e => {
     if (!drag) return;
     if (Math.abs(e.clientX - lx) + Math.abs(e.clientY - ly) > 3) moved = true;
-    const r = svg.getBoundingClientRect();
-    MM_VIEW.x -= (e.clientX - lx) / r.width * MM_VIEW.w; MM_VIEW.y -= (e.clientY - ly) / r.height * MM_VIEW.h;
-    lx = e.clientX; ly = e.clientY; mmClamp(); svg.setAttribute('viewBox', `${MM_VIEW.x} ${MM_VIEW.y} ${MM_VIEW.w} ${MM_VIEW.h}`);
+    MM_VIEW.x -= (e.clientX - lx) / rect.width * MM_VIEW.w; MM_VIEW.y -= (e.clientY - ly) / rect.height * MM_VIEW.h;
+    lx = e.clientX; ly = e.clientY; mmClamp(); applyVB();
   });
   const end = () => { drag = false; setTimeout(() => { svg._moved = moved; moved = false; }, 0); };
   svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
