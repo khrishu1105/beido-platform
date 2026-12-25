@@ -1,0 +1,26 @@
+
+.bdm-logo{--c:#E26C78}
+.bdm-logo .lp{fill:var(--c);transform-box:fill-box;transform-origin:50% 50%}
+.bdm-logo.play .body{animation:bdmPop .9s cubic-bezier(.34,1.56,.64,1) both}
+.bdm-logo.play .block{animation:bdmDrop .8s .18s cubic-bezier(.34,1.56,.64,1) both}
+.bdm-logo.play .swoosh1{transform-origin:0% 100%;animation:bdmSwish .7s .42s cubic-bezier(.34,1.56,.64,1) both}
+.bdm-logo.play .swoosh2{transform-origin:0% 100%;animation:bdmSwish .7s .52s cubic-bezier(.34,1.56,.64,1) both}
+.bdm-logo.play .eyeTop,.bdm-logo.play .eyeL,.bdm-logo.play .eyeR{animation:bdmDot .45s .75s cubic-bezier(.34,1.8,.64,1) both,bdmBlink 4.2s 2.4s infinite}
+.bdm-logo.play .mouth{transform-origin:50% 100%;animation:bdmDot .5s .9s cubic-bezier(.34,1.8,.64,1) both}
+.bdm-logo.play .c1{animation:bdmUp .6s .95s cubic-bezier(.34,1.56,.64,1) both}
+.bdm-logo.play .c2{animation:bdmUp .6s 1.05s cubic-bezier(.34,1.56,.64,1) both}
+.bdm-logo.play .c3{animation:bdmUp .6s 1.15s cubic-bezier(.34,1.56,.64,1) both}
+.bdm-logo.play .c4{animation:bdmUp .6s 1.25s cubic-bezier(.34,1.56,.64,1) both}
+.bdm-logo.play .en{animation:bdmFade .6s 1.45s ease-out both}
+.bdm-logo.play .tag{animation:bdmFade .6s 1.6s ease-out both}
+.bdm-logo:hover .swoosh1{animation:bdmWave 1s ease-in-out}
+.bdm-logo:hover .swoosh2{animation:bdmWave 1s .1s ease-in-out}
+@keyframes bdmPop{0%{opacity:0;transform:scale(.4) rotate(-8deg)}100%{opacity:1;transform:none}}
+@keyframes bdmDrop{0%{opacity:0;transform:translateY(-35%)}100%{opacity:1;transform:none}}
+@keyframes bdmSwish{0%{opacity:0;transform:scale(.2) rotate(-25deg)}100%{opacity:1;transform:none}}
+@keyframes bdmDot{0%{opacity:0;transform:scale(0)}100%{opacity:1;transform:none}}
+@keyframes bdmBlink{0%,92%,100%{transform:none}95%{transform:scaleY(.12)}}
+@keyframes bdmUp{0%{opacity:0;transform:translateY(45%)}100%{opacity:1;transform:none}}
+@keyframes bdmFade{0%{opacity:0;transform:translateX(-4%)}100%{opacity:1;transform:none}}
+@keyframes bdmWave{0%,100%{transform:none}30%{transform:rotate(-6deg)}65%{transform:rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){.bdm-logo .lp{animation:none!important}}
